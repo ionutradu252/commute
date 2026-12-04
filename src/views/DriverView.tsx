@@ -1,14 +1,10 @@
 import { useState } from 'react';
 import {
-  Calendar,
   Car,
-  Check,
   MessageSquare,
   Navigation,
-  PlusCircle,
-  Sparkles,
+  Plus,
   Trash2,
-  X,
 } from 'lucide-react';
 import type { Booking, LatLng, Ride } from '../types/commute';
 import type { AppStateSnapshot, CreateRideInput } from '../services/repository';
@@ -29,6 +25,15 @@ interface DriverViewProps {
 }
 
 const WEEKDAYS = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
+
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
+}
 
 export function DriverView({
   appState,
@@ -59,6 +64,7 @@ export function DriverView({
   const incomingBookings = appState.bookings.filter(
     (b) => b.driverId === appState.currentUserId,
   );
+  const pendingCount = incomingBookings.filter((b) => b.status === 'pending').length;
 
   const toggleDay = (dayIndex: number) => {
     setDaysOfWeek((prev) =>
@@ -90,7 +96,11 @@ export function DriverView({
     try {
       const road =
         previewCoords.length >= 2
-          ? { coords: previewCoords, distanceKm: previewStats?.km ?? 8, durationMinutes: previewStats?.min ?? 25 }
+          ? {
+              coords: previewCoords,
+              distanceKm: previewStats?.km ?? 8,
+              durationMinutes: previewStats?.min ?? 25,
+            }
           : await fetchRoadRoute(originCoords, destCoords);
 
       await onCreateRide({
@@ -143,301 +153,323 @@ export function DriverView({
       : myRides;
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-      {/* Left: Publish Ride Form + My Rides */}
-      <div className="flex flex-col gap-4 lg:col-span-5">
-        <section className="surface-card rounded-2xl p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold text-[var(--text-primary)]">
-                Publică o cursă (Gratis)
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Primești puncte eco pentru fiecare pasager preluat pe traseul tău
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-teal-500/15 px-2.5 py-1 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
-              <Sparkles className="h-3 w-3" /> +{calculateDriverPoints(previewStats?.km ?? 8)} pct
-            </span>
-          </div>
-
-          <form onSubmit={handlePublish} className="flex flex-col gap-3">
-            <PlaceAutocomplete
-              label="Punct plecare"
-              placeholder="Ex. Militari / Lujerului"
-              value={originText}
-              onTextChange={setOriginText}
-              onSelect={(place) => {
-                setOriginText(place.label);
-                setOriginCoords(place.coords);
-                setPreviewCoords([]);
-              }}
-              accentColor="teal"
-            />
-
-            <PlaceAutocomplete
-              label="Destinație"
-              placeholder="Ex. Pipera Business Hub"
-              value={destText}
-              onTextChange={setDestText}
-              onSelect={(place) => {
-                setDestText(place.label);
-                setDestCoords(place.coords);
-                setPreviewCoords([]);
-              }}
-              accentColor="indigo"
-            />
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <div>
-                <label
-                  htmlFor="drv-dep"
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Ora plecării
-                </label>
-                <input
-                  id="drv-dep"
-                  type="time"
-                  required
-                  value={departureTime}
-                  onChange={(e) => setDepartureTime(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)]"
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="drv-arr"
-                  className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Ora sosirii (aprox.)
-                </label>
-                <input
-                  id="drv-arr"
-                  type="time"
-                  required
-                  value={arrivalTime}
-                  onChange={(e) => setArrivalTime(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-1.5 flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)]">
-                <Calendar className="h-3.5 w-3.5" /> Zile recurente
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {WEEKDAYS.map((day, idx) => {
-                  const active = daysOfWeek.includes(idx);
-                  return (
-                    <button
-                      key={day}
-                      type="button"
-                      onClick={() => toggleDay(idx)}
-                      className={`h-8 w-9 rounded-lg text-xs font-semibold transition ${
-                        active
-                          ? 'bg-teal-600 text-white'
-                          : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                      }`}
-                    >
-                      {day}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div>
-              <span className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]">
-                Locuri disponibile
-              </span>
-              <div className="flex gap-2">
-                {[1, 2, 3, 4].map((seats) => (
-                  <button
-                    key={seats}
-                    type="button"
-                    onClick={() => setTotalSeats(seats)}
-                    className={`flex-1 rounded-xl py-2 text-xs font-semibold transition ${
-                      totalSeats === seats
-                        ? 'bg-indigo-600 text-white'
-                        : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                    }`}
-                  >
-                    {seats} {seats === 1 ? 'loc' : 'locuri'}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {formError && (
-              <p className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
-                {formError}
-              </p>
-            )}
-
-            <div className="flex gap-2 pt-1">
-              <button
-                type="button"
-                onClick={handlePreviewRoute}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-xs font-semibold text-[var(--text-primary)] hover:border-teal-500"
-              >
-                Previzualizează Ruta
-              </button>
-              <button
-                type="submit"
-                disabled={publishing}
-                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"
-              >
-                <PlusCircle className="h-4 w-4" />
-                {publishing ? 'Se publică...' : 'Publică Cursa'}
-              </button>
-            </div>
-          </form>
-        </section>
-
-        {/* My Active Rides */}
-        <section className="surface-card rounded-2xl p-4 shadow-sm">
-          <h3 className="mb-3 text-sm font-bold text-[var(--text-primary)]">
-            Cursele mele active ({myRides.length})
-          </h3>
-          {myRides.length === 0 ? (
-            <p className="text-xs text-[var(--text-secondary)]">
-              Nu ai curse publicate pe acest cont. Publică o cursă mai sus sau comută pe persona Mihai / Elena din Profil!
-            </p>
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              {myRides.map((ride) => (
-                <div
-                  key={ride.id}
-                  className="surface-subtle flex items-center justify-between gap-2 rounded-xl p-3"
-                >
-                  <div>
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">
-                      {ride.originLabel} → {ride.destinationLabel}
-                    </p>
-                    <p className="text-xs text-[var(--text-secondary)]">
-                      {ride.departureTime} – {ride.arrivalTime} • {ride.availableSeats}/{ride.totalSeats} locuri libere
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onCancelRide(ride.id)}
-                    aria-label="Anulează cursa"
-                    className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2 text-rose-600 hover:bg-rose-500/20 dark:text-rose-300"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+    <div className="flex flex-col gap-6">
+      {/* Page Hero Header (Figma Page 3 & Page 4) */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--ink)] lg:text-[34px]">
+            Fă loc unui drum mai bun.
+          </h1>
+          <p className="mt-1 text-[14px] text-[var(--muted)]">
+            Publică traseul tău obișnuit. Ajută un vecin. Câștigă puncte eco.
+          </p>
+        </div>
+        <span className="rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--brand-text)]">
+          100% gratuit
+        </span>
       </div>
 
-      {/* Right: Map + Incoming Passenger Requests */}
-      <div className="flex flex-col gap-4 lg:col-span-7">
-        <CommuteMap
-          previewRides={previewRideAsList}
-          origin={originCoords}
-          destination={destCoords}
-          isDarkTheme={isDarkTheme}
-          heightClass="h-[340px] lg:h-[430px]"
-        />
-
-        <section className="surface-card rounded-2xl p-4 shadow-sm">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[var(--text-primary)]">
-              Cereri de la pasageri ({incomingBookings.length})
-            </h3>
-            {previewStats && (
-              <span className="text-xs font-medium text-[var(--text-secondary)]">
-                Rută calculată: {previewStats.km} km (~{previewStats.min} min)
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Left Column: Publish Form + Active Rides */}
+        <div className="flex flex-col gap-4 lg:col-span-4">
+          <section className="surface-card rounded-[20px] p-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h2 className="text-[16px] font-semibold text-[var(--ink)]">
+                Publică o cursă (Gratis)
+              </h2>
+              <span className="rounded-full bg-[var(--brand-soft)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--brand-text)]">
+                +{calculateDriverPoints(previewStats?.km ?? 8)} pct
               </span>
-            )}
-          </div>
-
-          {incomingBookings.length === 0 ? (
-            <div className="surface-subtle rounded-xl p-5 text-center">
-              <Car className="mx-auto mb-2 h-6 w-6 text-[var(--text-muted)]" />
-              <p className="text-sm font-medium text-[var(--text-primary)]">
-                Nicio cerere primită încă pe acest cont
-              </p>
-              <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                Sfat demo: Schimbă persona pe „Mihai Popescu” din Profil pentru a vedea o cerere în așteptare, sau rezervă o cursă ca Alex și apoi răspunde ca Șofer!
-              </p>
             </div>
-          ) : (
-            <div className="flex flex-col gap-2.5">
-              {incomingBookings.map((b) => (
-                <div key={b.id} className="surface-subtle rounded-xl p-3.5">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={b.passengerAvatarUrl}
-                        alt={b.passengerName}
-                        className="h-10 w-10 rounded-full border border-[var(--border-subtle)]"
-                      />
-                      <div>
-                        <p className="text-sm font-semibold text-[var(--text-primary)]">
-                          {b.passengerName}
+
+            <form onSubmit={handlePublish} className="flex flex-col gap-3.5">
+              <PlaceAutocomplete
+                label="Punct plecare"
+                placeholder="Ex. Militari / Lujerului"
+                value={originText}
+                onTextChange={setOriginText}
+                onSelect={(place) => {
+                  setOriginText(place.label);
+                  setOriginCoords(place.coords);
+                  setPreviewCoords([]);
+                }}
+                accentColor="teal"
+              />
+
+              <PlaceAutocomplete
+                label="Destinație"
+                placeholder="Ex. Pipera Business Hub"
+                value={destText}
+                onTextChange={setDestText}
+                onSelect={(place) => {
+                  setDestText(place.label);
+                  setDestCoords(place.coords);
+                  setPreviewCoords([]);
+                }}
+                accentColor="indigo"
+              />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label
+                    htmlFor="drv-dep"
+                    className="mb-1.5 block text-xs font-medium text-[var(--muted)]"
+                  >
+                    Ora plecării
+                  </label>
+                  <input
+                    id="drv-dep"
+                    type="time"
+                    required
+                    value={departureTime}
+                    onChange={(e) => setDepartureTime(e.target.value)}
+                    className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono-tabular text-sm text-[var(--ink)] focus:border-[var(--relay)] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    htmlFor="drv-arr"
+                    className="mb-1.5 block text-xs font-medium text-[var(--muted)]"
+                  >
+                    Sosire estimată
+                  </label>
+                  <input
+                    id="drv-arr"
+                    type="time"
+                    required
+                    value={arrivalTime}
+                    onChange={(e) => setArrivalTime(e.target.value)}
+                    className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono-tabular text-sm text-[var(--ink)] focus:border-[var(--relay)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <span className="mb-2 block text-xs font-medium text-[var(--muted)]">
+                  Repetă în zilele
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {WEEKDAYS.map((day, idx) => {
+                    const active = daysOfWeek.includes(idx);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        onClick={() => toggleDay(idx)}
+                        className={`h-9 w-9 rounded-full text-xs font-semibold transition ${
+                          active
+                            ? 'bg-[var(--brand-soft)] text-[var(--brand-text)]'
+                            : 'bg-[var(--subtle)] text-[var(--muted)]'
+                        }`}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <span className="mb-2 block text-xs font-medium text-[var(--muted)]">
+                  Locuri disponibile
+                </span>
+                <div className="grid grid-cols-4 gap-2">
+                  {[1, 2, 3, 4].map((seats) => (
+                    <button
+                      key={seats}
+                      type="button"
+                      onClick={() => setTotalSeats(seats)}
+                      className={`rounded-[10px] py-2 text-xs font-semibold transition ${
+                        totalSeats === seats
+                          ? 'bg-[var(--ink-pill-bg)] text-[var(--ink-pill-text)]'
+                          : 'bg-[var(--subtle)] text-[var(--muted)] hover:text-[var(--ink)]'
+                      }`}
+                    >
+                      {seats} {seats === 1 ? 'loc' : 'locuri'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {formError && (
+                <p className="rounded-xl bg-[var(--rose-soft)] px-3 py-2 text-xs font-medium text-[var(--rose-text)]">
+                  {formError}
+                </p>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={handlePreviewRoute}
+                  className="rounded-[12px] bg-[var(--subtle)] py-2.5 text-[13px] font-semibold text-[var(--ink)] transition hover:bg-[var(--brand-soft)] hover:text-[var(--brand-text)]"
+                >
+                  Previzualizează
+                </button>
+                <button
+                  type="submit"
+                  disabled={publishing}
+                  className="inline-flex items-center justify-center gap-1.5 rounded-[12px] bg-[var(--action)] py-2.5 text-[13px] font-semibold text-white transition hover:bg-[var(--action-hover)] disabled:opacity-50"
+                >
+                  <Plus className="h-4 w-4" />
+                  {publishing ? 'Se publică...' : 'Publică Cursa'}
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section className="surface-card rounded-[20px] p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-[15px] font-semibold text-[var(--ink)]">Cursele mele active</h3>
+              <span className="rounded-full bg-[var(--brand-soft)] px-2.5 py-0.5 font-mono-tabular text-[11px] font-semibold text-[var(--brand-text)]">
+                {myRides.length} {myRides.length === 1 ? 'cursă' : 'curse'}
+              </span>
+            </div>
+
+            {myRides.length === 0 ? (
+              <p className="text-xs text-[var(--muted)]">
+                Nu ai curse publicate pe acest cont. Publică o cursă sau comută pe Mihai / Elena din Profil.
+              </p>
+            ) : (
+              <div className="flex flex-col gap-2.5">
+                {myRides.map((ride) => (
+                  <div
+                    key={ride.id}
+                    className="flex items-center justify-between gap-2 rounded-[14px] bg-[var(--subtle)] p-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
+                        {ride.originLabel.split('(')[0].trim()} →{' '}
+                        {ride.destinationLabel.split('(')[0].trim()}
+                      </p>
+                      <p className="font-mono-tabular text-[11px] text-[var(--muted)]">
+                        {ride.departureTime} · {ride.availableSeats}/{ride.totalSeats} locuri
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onCancelRide(ride.id)}
+                      aria-label="Anulează cursa"
+                      className="rounded-lg p-2 text-[var(--rose-text)] transition hover:bg-[var(--rose-soft)]"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* Right Column: Map + Passenger Requests */}
+        <div className="flex flex-col gap-4 lg:col-span-8">
+          <CommuteMap
+            previewRides={previewRideAsList}
+            origin={originCoords}
+            destination={destCoords}
+            isDarkTheme={isDarkTheme}
+            heightClass="h-[320px] lg:h-[380px]"
+            showLegend={false}
+            floatingTopLeft={
+              <div className="rounded-full border border-[var(--border)] bg-[var(--card)]/95 px-3.5 py-1.5 font-mono-tabular text-[11px] font-semibold tracking-wide text-[var(--ink)] shadow-sm backdrop-blur">
+                TRASEUL TĂU · {previewStats ? `${previewStats.min} MIN · ${previewStats.km} KM` : 'BUCUREȘTI'}
+              </div>
+            }
+          />
+
+          <section className="surface-card rounded-[20px] p-5">
+            <div className="mb-4 flex items-center justify-between gap-2">
+              <h3 className="text-[18px] font-semibold text-[var(--ink)]">
+                Cereri de la pasageri
+              </h3>
+              {pendingCount > 0 && (
+                <span className="rounded-full bg-[var(--metro-soft)] px-2.5 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--metro-text)]">
+                  {pendingCount} {pendingCount === 1 ? 'nouă' : 'noi'}
+                </span>
+              )}
+            </div>
+
+            {incomingBookings.length === 0 ? (
+              <div className="rounded-[16px] bg-[var(--subtle)]/70 p-6 text-center">
+                <Car className="mx-auto mb-2 h-6 w-6 text-[var(--muted)]" />
+                <p className="text-sm font-semibold text-[var(--ink)]">
+                  Nicio cerere primită încă pe acest cont
+                </p>
+                <p className="mt-1 text-xs text-[var(--muted)]">
+                  Sfat demo: Schimbă persona pe „Mihai Popescu” din Profil pentru a vedea o cerere în așteptare.
+                </p>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {incomingBookings.map((b) => (
+                  <div
+                    key={b.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-[var(--border)] bg-[var(--card)] p-3.5"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] text-xs font-semibold text-[var(--brand-text)]">
+                        {getInitials(b.passengerName)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate text-[14px] font-semibold text-[var(--ink)]">
+                          {b.passengerName} ·{' '}
+                          <span className="font-mono-tabular text-[12px] text-[var(--brand-text)]">
+                            +{b.pointsReward} pct
+                          </span>
                         </p>
-                        <p className="text-xs text-[var(--text-secondary)]">
-                          {b.pickupLabel} → {b.dropoffLabel} ({b.scheduledDeparture})
+                        <p className="truncate text-[12px] text-[var(--muted)]">
+                          <span className="font-mono-tabular">{b.scheduledDeparture}</span> ·{' '}
+                          {b.pickupLabel.split('(')[0].trim()} → {b.dropoffLabel.split('(')[0].trim()}
                         </p>
                       </div>
                     </div>
-                    <span className="rounded-full bg-teal-500/15 px-2.5 py-0.5 text-xs font-semibold text-teal-700 dark:text-teal-300">
-                      +{b.pointsReward} pct
-                    </span>
-                  </div>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {b.status === 'pending' && (
-                      <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {b.status === 'pending' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onRespondBooking(b.id, false)}
+                            className="rounded-[10px] bg-[var(--subtle)] px-3.5 py-2 text-[12px] font-semibold text-[var(--ink)] transition hover:bg-[var(--rose-soft)] hover:text-[var(--rose-text)]"
+                          >
+                            Respinge
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onRespondBooking(b.id, true)}
+                            className="rounded-[10px] bg-[var(--action)] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-[var(--action-hover)]"
+                          >
+                            Acceptă
+                          </button>
+                        </>
+                      )}
+                      {b.status === 'accepted' && (
                         <button
                           type="button"
-                          onClick={() => onRespondBooking(b.id, true)}
-                          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          onClick={() => onOpenLiveTrip(b)}
+                          className="inline-flex items-center gap-1.5 rounded-[10px] bg-[var(--action)] px-4 py-2 text-[12px] font-semibold text-white transition hover:bg-[var(--action-hover)]"
                         >
-                          <Check className="h-3.5 w-3.5" /> Acceptă
+                          <Navigation className="h-3.5 w-3.5" /> Pornește Cursa Live
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => onRespondBooking(b.id, false)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 dark:text-rose-300"
-                        >
-                          <X className="h-3.5 w-3.5" /> Respinge
-                        </button>
-                      </>
-                    )}
-                    {b.status === 'accepted' && (
+                      )}
+                      {b.status === 'completed' && (
+                        <span className="rounded-full bg-[var(--brand-soft)] px-3 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--eco-text)]">
+                          Finalizată (+{b.pointsReward} pct)
+                        </span>
+                      )}
                       <button
                         type="button"
-                        onClick={() => onOpenLiveTrip(b)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700"
+                        onClick={() => onOpenChat(b)}
+                        className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--subtle)] px-3 py-2 text-[12px] font-semibold text-[var(--brand-text)] hover:bg-[var(--brand-soft)]"
                       >
-                        <Navigation className="h-3.5 w-3.5" /> Pornește Cursa Live
+                        <MessageSquare className="h-3.5 w-3.5" /> Chat
                       </button>
-                    )}
-                    {b.status === 'completed' && (
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                        Finalizată (+{b.pointsReward} pct acordate)
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => onOpenChat(b)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)]"
-                    >
-                      <MessageSquare className="h-3.5 w-3.5" /> Chat
-                    </button>
+                    </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

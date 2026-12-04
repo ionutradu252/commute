@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Send } from 'lucide-react';
+import { ArrowUp } from 'lucide-react';
 import type { Booking, ChatMessage } from '../types/commute';
 import { NativeDialog } from './NativeDialog';
 
@@ -12,12 +12,7 @@ interface BookingChatDialogProps {
   onSendMessage: (bookingId: string, text: string) => Promise<void>;
 }
 
-const QUICK_REPLIES = [
-  'Sunt la punctul de preluare.',
-  'Ajung în 3 minute!',
-  'Sunt chiar lângă gura de metrou.',
-  'Mulțumesc pentru cursă!',
-];
+const QUICK_REPLIES = ['Am ajuns', 'Întârzii 2 min'];
 
 export function BookingChatDialog({
   open,
@@ -52,13 +47,21 @@ export function BookingChatDialog({
     <NativeDialog
       open={open}
       onClose={onClose}
-      title={`Chat cu ${partnerName}`}
-      subtitle={`${booking.pickupLabel} → ${booking.dropoffLabel} (${booking.scheduledDeparture})`}
+      title="Chat Pasager–Șofer"
+      subtitle={`${partnerName} · ${booking.carModel}`}
+      maxWidthClass="max-w-md"
     >
-      <div className="flex flex-col gap-3">
-        <div className="flex max-h-64 min-h-40 flex-col gap-2 overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-app)] p-3">
+      <div className="flex flex-col gap-3.5">
+        <div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-soft)] px-3 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--brand-text)]">
+            <span className="h-2 w-2 rounded-full bg-[var(--brand)]" />
+            Online · preluare la {booking.scheduledDeparture}
+          </span>
+        </div>
+
+        <div className="flex max-h-64 min-h-48 flex-col gap-2.5 overflow-y-auto py-1">
           {thread.length === 0 ? (
-            <p className="my-auto text-center text-xs text-[var(--text-muted)]">
+            <p className="my-auto text-center text-xs text-[var(--muted)]">
               Niciun mesaj încă. Trimite un mesaj rapid pentru coordonare.
             </p>
           ) : (
@@ -70,16 +73,16 @@ export function BookingChatDialog({
                   className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm ${
+                    className={`max-w-[82%] rounded-[18px] px-4 py-2.5 text-[13px] leading-relaxed ${
                       isMine
-                        ? 'bg-teal-600 text-white'
-                        : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
+                        ? 'bg-[var(--brand-soft)] text-[var(--ink)]'
+                        : 'bg-[var(--subtle)] text-[var(--ink)]'
                     }`}
                   >
                     <p className="m-0">{msg.text}</p>
                   </div>
-                  <span className="mt-0.5 text-[10px] text-[var(--text-muted)]">
-                    {msg.senderName.split(' ')[0]} •{' '}
+                  <span className="mt-1 font-mono-tabular text-[10px] text-[var(--muted)]">
+                    {msg.senderName.split(' ')[0]} ·{' '}
                     {new Date(msg.createdAt).toLocaleTimeString('ro-RO', {
                       hour: '2-digit',
                       minute: '2-digit',
@@ -91,13 +94,14 @@ export function BookingChatDialog({
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5">
+        {/* 2 Quick Replies matching Figma Page 5 */}
+        <div className="grid grid-cols-2 gap-2">
           {QUICK_REPLIES.map((qr) => (
             <button
               key={qr}
               type="button"
               onClick={() => handleSend(qr)}
-              className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--text-secondary)] transition hover:border-teal-500 hover:text-[var(--text-primary)]"
+              className="rounded-[12px] bg-[var(--subtle)] py-2.5 text-[13px] font-semibold text-[var(--ink)] transition hover:bg-[var(--brand-soft)] hover:text-[var(--brand-text)]"
             >
               {qr}
             </button>
@@ -109,7 +113,7 @@ export function BookingChatDialog({
             e.preventDefault();
             handleSend(text);
           }}
-          className="flex gap-2"
+          className="flex items-center gap-2 rounded-[16px] bg-[var(--subtle)] p-1.5 pl-4"
         >
           <input
             id="chat-message-input"
@@ -119,15 +123,15 @@ export function BookingChatDialog({
             onChange={(e) => setText(e.target.value)}
             placeholder="Scrie un mesaj..."
             aria-label="Mesaj chat"
-            className="flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] focus:border-teal-500 focus:outline-none"
+            className="flex-1 bg-transparent text-sm text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
           />
           <button
             type="submit"
             disabled={sending || !text.trim()}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-teal-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-700 disabled:opacity-50"
+            aria-label="Trimite mesaj"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[12px] bg-[var(--action)] text-white transition hover:bg-[var(--action-hover)] disabled:opacity-45"
           >
-            <Send className="h-4 w-4" />
-            Trimite
+            <ArrowUp className="h-4 w-4" />
           </button>
         </form>
       </div>

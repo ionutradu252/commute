@@ -10,6 +10,7 @@ interface PlaceAutocompleteProps {
   onSelect: (place: PlaceOption) => void;
   onTextChange: (text: string) => void;
   accentColor?: 'teal' | 'indigo';
+  hideLabel?: boolean;
 }
 
 export function PlaceAutocomplete({
@@ -19,6 +20,7 @@ export function PlaceAutocomplete({
   onSelect,
   onTextChange,
   accentColor = 'teal',
+  hideLabel = false,
 }: PlaceAutocompleteProps) {
   const inputId = useId();
   const listId = useId();
@@ -63,18 +65,19 @@ export function PlaceAutocomplete({
     <div ref={containerRef} className="relative">
       <label
         htmlFor={inputId}
-        className="mb-1 block text-xs font-medium text-[var(--text-secondary)]"
+        className={hideLabel ? 'visually-hidden' : 'mb-1.5 block text-xs font-medium text-[var(--muted)]'}
       >
         {label}
       </label>
       <div className="relative flex items-center">
         <MapPin
-          className={`pointer-events-none absolute left-3 h-4 w-4 ${
-            accentColor === 'teal' ? 'text-teal-500' : 'text-indigo-500'
+          className={`pointer-events-none absolute left-3.5 h-4 w-4 ${
+            accentColor === 'teal' ? 'text-[var(--brand)]' : 'text-[var(--relay)]'
           }`}
         />
         <input
           id={inputId}
+          name={inputId}
           type="text"
           value={value}
           placeholder={placeholder}
@@ -102,7 +105,7 @@ export function PlaceAutocomplete({
               setIsOpen(false);
             }
           }}
-          className="w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2.5 pr-9 pl-9 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:border-teal-500 focus:outline-none"
+          className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--card)] py-2.5 pr-9 pl-10 text-sm font-medium text-[var(--ink)] placeholder:font-normal placeholder:text-[var(--muted)] transition focus:border-[var(--relay)] focus:outline-none"
         />
         {value && (
           <button
@@ -112,7 +115,7 @@ export function PlaceAutocomplete({
               setIsOpen(true);
             }}
             aria-label={`Șterge ${label}`}
-            className="absolute right-2.5 rounded-md p-1 text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="absolute right-2.5 rounded-md p-1 text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -123,7 +126,7 @@ export function PlaceAutocomplete({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1 shadow-xl"
+          className="absolute z-30 mt-1.5 max-h-56 w-full overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--card)] p-1 shadow-xl"
         >
           {options.map((opt, idx) => (
             <li key={opt.id} role="option" aria-selected={idx === activeIndex}>
@@ -132,13 +135,13 @@ export function PlaceAutocomplete({
                 onClick={() => choose(opt)}
                 className={`flex w-full flex-col rounded-lg px-3 py-2 text-left transition ${
                   idx === activeIndex
-                    ? 'bg-teal-500/15 text-teal-600 dark:text-teal-300'
-                    : 'hover:bg-[var(--bg-subtle)]'
+                    ? 'bg-[var(--brand-soft)] text-[var(--brand-text)]'
+                    : 'hover:bg-[var(--subtle)]'
                 }`}
               >
-                <span className="text-sm font-medium text-[var(--text-primary)]">{opt.label}</span>
+                <span className="text-sm font-medium text-[var(--ink)]">{opt.label}</span>
                 {opt.subtitle && (
-                  <span className="text-xs text-[var(--text-secondary)]">{opt.subtitle}</span>
+                  <span className="text-xs text-[var(--muted)]">{opt.subtitle}</span>
                 )}
               </button>
             </li>

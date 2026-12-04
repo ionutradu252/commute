@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Bot,
   Car,
   Compass,
   Gift,
-  Leaf,
   Sparkles,
   User,
 } from 'lucide-react';
@@ -19,6 +17,7 @@ import {
   type AppStateSnapshot,
   type CreateRideInput,
 } from './services/repository';
+import { CommuteLogo } from './components/CommuteLogo';
 import { PassengerView } from './views/PassengerView';
 import { DriverView } from './views/DriverView';
 import { RewardsEcoView } from './views/RewardsEcoView';
@@ -47,6 +46,15 @@ function getSystemDark(): boolean {
   return false;
 }
 
+function getInitials(name: string): string {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() ?? '')
+    .join('');
+}
+
 export function App() {
   const [appState, setAppState] = useState<AppStateSnapshot | null>(null);
   const [activeTab, setActiveTab] = useState<MainTab>('passenger');
@@ -55,7 +63,6 @@ export function App() {
   const isDarkTheme = theme === 'dark' || (theme === 'system' && systemPrefersDark);
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'err' } | null>(null);
 
-  // Active modals
   const [chatBookingId, setChatBookingId] = useState<string | null>(null);
   const [liveBookingId, setLiveBookingId] = useState<string | null>(null);
   const [reviewBookingId, setReviewBookingId] = useState<string | null>(null);
@@ -72,7 +79,6 @@ export function App() {
     repository.getState().then(setAppState);
   }, []);
 
-  // Sync theme preference to <meta name="color-scheme"> and localStorage (Modern Web Guidance)
   useEffect(() => {
     const meta = document.querySelector('meta[name="color-scheme"]');
     if (meta) {
@@ -87,6 +93,7 @@ export function App() {
     } catch {
       // ignore
     }
+
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
     const onMqChange = (e: MediaQueryListEvent) => setSystemPrefersDark(e.matches);
     mq.addEventListener('change', onMqChange);
@@ -108,12 +115,10 @@ export function App() {
 
   if (!appState) {
     return (
-      <div className="flex h-screen items-center justify-center bg-[var(--bg-app)]">
+      <div className="flex h-screen items-center justify-center bg-[var(--canvas)]">
         <div className="flex flex-col items-center gap-3">
-          <img src="/commute-icon.svg" alt="Commute" className="h-14 w-14 animate-pulse" />
-          <p className="text-sm font-medium text-[var(--text-secondary)]">
-            Se încarcă Commute...
-          </p>
+          <CommuteLogo isDarkTheme={isDarkTheme} />
+          <p className="text-xs font-medium text-[var(--muted)]">Se încarcă traseele...</p>
         </div>
       </div>
     );
@@ -122,12 +127,9 @@ export function App() {
   const currentUser: UserProfile =
     appState.users.find((u) => u.id === appState.currentUserId) ?? appState.users[0];
 
-  const chatBooking =
-    appState.bookings.find((b) => b.id === chatBookingId) ?? null;
-  const liveBooking =
-    appState.bookings.find((b) => b.id === liveBookingId) ?? null;
-  const reviewBooking =
-    appState.bookings.find((b) => b.id === reviewBookingId) ?? null;
+  const chatBooking = appState.bookings.find((b) => b.id === chatBookingId) ?? null;
+  const liveBooking = appState.bookings.find((b) => b.id === liveBookingId) ?? null;
+  const reviewBooking = appState.bookings.find((b) => b.id === reviewBookingId) ?? null;
 
   const pendingForMeAsDriver = appState.bookings.filter(
     (b) => b.driverId === currentUser.id && b.status === 'pending',
@@ -217,55 +219,59 @@ export function App() {
     showToast('Profil actualizat.');
   };
 
-  const navItems: Array<{ id: MainTab; label: string; icon: typeof Compass; badge?: number }> = [
-    { id: 'passenger', label: 'Pasager', icon: Compass },
-    { id: 'driver', label: 'Șofer', icon: Car, badge: pendingForMeAsDriver },
-    { id: 'rewards', label: 'Recompense & Eco', icon: Gift },
-    { id: 'profile', label: 'Profil', icon: User },
+  const navItems: Array<{ id: MainTab; label: string; mobileLabel: string; icon: typeof Compass; badge?: number }> = [
+    { id: 'passenger', label: 'Pasager', mobileLabel: 'Pasager', icon: Compass },
+    { id: 'driver', label: 'Șofer', mobileLabel: 'Șofer', icon: Car, badge: pendingForMeAsDriver },
+    { id: 'rewards', label: 'Recompense & Eco', mobileLabel: 'Recompense', icon: Gift },
+    { id: 'profile', label: 'Profil', mobileLabel: 'Profil', icon: User },
   ];
 
+  const mobilePageTitles: Record<MainTab, string> = {
+    passenger: 'commute',
+    driver: 'Șofer',
+    rewards: 'Recompense & Eco',
+    profile: 'Profil',
+  };
+
   return (
-    <div className="min-h-screen bg-[var(--bg-app)] pb-20 lg:pb-8">
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-2.5">
-            <img src="/commute-icon.svg" alt="Commute logo" className="h-9 w-9" />
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-[var(--text-primary)]">
-                  Commute
+    <div className="min-h-screen bg-[var(--canvas)] pb-20 lg:pb-0">
+      {/* Top Navbar (Figma Page 3 & Page 4) */}
+      <header className="sticky top-0 z-40 h-16 border-b border-[var(--border)] bg-[var(--card)]/95 backdrop-blur">
+        <div className="mx-auto flex h-full max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-6">
+          {/* Brand Left */}
+          <div className="flex items-center">
+            <div className="hidden lg:block">
+              <CommuteLogo isDarkTheme={isDarkTheme} />
+            </div>
+            <div className="lg:hidden">
+              {activeTab === 'passenger' ? (
+                <CommuteLogo isDarkTheme={isDarkTheme} size="sm" />
+              ) : (
+                <span className="text-[19px] font-semibold tracking-tight text-[var(--ink)]">
+                  {mobilePageTitles[activeTab]}
                 </span>
-                <span className="hidden rounded-full bg-teal-500/15 px-2 py-0.5 text-[10px] font-bold text-teal-700 sm:inline-block dark:text-teal-300">
-                  Intermodal v2
-                </span>
-              </div>
-              <p className="hidden text-[11px] text-[var(--text-secondary)] sm:block">
-                Carpooling urban gratuit + Relay & Metrorex
-              </p>
+              )}
             </div>
           </div>
 
-          {/* Desktop Navigation */}
+          {/* Center Navigation (Desktop) */}
           <nav aria-label="Navigare principală" className="hidden items-center gap-1 lg:flex">
             {navItems.map((item) => {
-              const Icon = item.icon;
               const isActive = activeTab === item.id;
               return (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-semibold transition ${
+                  className={`relative inline-flex items-center gap-2 rounded-xl px-4 py-2 text-[14px] font-medium transition ${
                     isActive
-                      ? 'bg-teal-600 text-white shadow-sm'
-                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]'
+                      ? 'bg-[var(--brand-soft)] font-semibold text-[var(--brand-text)]'
+                      : 'text-[var(--muted)] hover:bg-[var(--subtle)] hover:text-[var(--ink)]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
                   {item.label}
                   {item.badge ? (
-                    <span className="rounded-full bg-amber-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                    <span className="rounded-full bg-[var(--metro-soft)] px-1.5 py-0.5 font-mono-tabular text-[10px] font-semibold text-[var(--metro-text)]">
                       {item.badge}
                     </span>
                   ) : null}
@@ -274,42 +280,34 @@ export function App() {
             })}
           </nav>
 
-          {/* Right Status Pills & AI Button */}
-          <div className="flex items-center gap-2">
+          {/* Right Controls */}
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setActiveTab('rewards')}
-              className="hidden items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-xs font-bold text-[var(--text-primary)] sm:inline-flex"
+              className="hidden items-center gap-1.5 px-2 py-1.5 text-[13px] font-semibold text-[var(--ink)] transition hover:text-[var(--brand-text)] sm:inline-flex"
             >
-              <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-              {currentUser.points} pct
-              <span className="text-[var(--text-muted)]">•</span>
-              <Leaf className="h-3.5 w-3.5 text-emerald-500" />
-              {currentUser.co2SavedKg} kg
+              <Sparkles className="h-3.5 w-3.5 text-[var(--brand)]" />
+              <span className="font-mono-tabular">{currentUser.points.toLocaleString('ro-RO')} pct</span>
             </button>
 
             <button
               type="button"
               onClick={() => setAiOpen(true)}
               aria-label="Asistent AI"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[var(--subtle)] text-[var(--brand-text)] transition hover:bg-[var(--brand-soft)] lg:h-9 lg:w-auto lg:gap-1.5 lg:rounded-xl lg:px-3.5 lg:text-[13px] lg:font-semibold lg:text-[var(--ink)]"
             >
-              <Bot className="h-4 w-4" />
-              <span className="hidden sm:inline">Asistent AI</span>
+              <Sparkles className="h-4 w-4 text-[var(--brand)]" />
+              <span className="hidden lg:inline">Asistent AI</span>
             </button>
 
             <button
               type="button"
               onClick={() => setActiveTab('profile')}
               aria-label="Profil utilizator"
-              className="inline-flex items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 pr-2.5 text-xs font-semibold text-[var(--text-primary)]"
+              className="hidden h-9 w-9 items-center justify-center rounded-full bg-[var(--brand-soft)] text-xs font-semibold text-[var(--brand-text)] transition hover:ring-2 hover:ring-[var(--brand)] lg:inline-flex"
             >
-              <img
-                src={currentUser.avatarUrl}
-                alt={currentUser.name}
-                className="h-7 w-7 rounded-full"
-              />
-              <span className="hidden md:inline">{currentUser.name.split(' ')[0]}</span>
+              {getInitials(currentUser.name)}
             </button>
           </div>
         </div>
@@ -320,8 +318,8 @@ export function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`fixed top-16 right-4 z-50 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-lg ${
-            toast.tone === 'err' ? 'bg-rose-600' : 'bg-teal-600'
+          className={`fixed top-20 right-4 z-50 rounded-xl px-4 py-2.5 text-xs font-semibold text-white shadow-lg ${
+            toast.tone === 'err' ? 'bg-rose-600' : 'bg-[var(--action)]'
           }`}
         >
           {toast.text}
@@ -329,7 +327,13 @@ export function App() {
       )}
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-5">
+      <main
+        className={
+          activeTab === 'passenger'
+            ? 'mx-auto max-w-[1440px]'
+            : 'mx-auto max-w-[1320px] px-4 py-6 lg:px-6 lg:py-7'
+        }
+      >
         {activeTab === 'passenger' && (
           <PassengerView
             appState={appState}
@@ -374,7 +378,7 @@ export function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Navigare mobilă"
-        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 backdrop-blur lg:hidden"
+        className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 border-t border-[var(--border)] bg-[var(--card)]/95 backdrop-blur lg:hidden"
       >
         {navItems.map((item) => {
           const Icon = item.icon;
@@ -384,14 +388,14 @@ export function App() {
               key={item.id}
               type="button"
               onClick={() => setActiveTab(item.id)}
-              className={`relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold ${
-                isActive ? 'text-teal-600 dark:text-teal-400' : 'text-[var(--text-secondary)]'
+              className={`relative flex flex-col items-center justify-center gap-1 py-2.5 text-[11px] font-medium ${
+                isActive ? 'font-semibold text-[var(--brand-text)]' : 'text-[var(--muted)]'
               }`}
             >
               <Icon className="h-5 w-5" />
-              <span>{item.id === 'rewards' ? 'Eco' : item.label}</span>
+              <span>{item.mobileLabel}</span>
               {item.badge ? (
-                <span className="absolute top-1.5 right-6 rounded-full bg-amber-500 px-1.5 text-[9px] font-bold text-white">
+                <span className="absolute top-1.5 right-5 rounded-full bg-[var(--metro-text)] px-1.5 text-[9px] font-bold text-white">
                   {item.badge}
                 </span>
               ) : null}
@@ -429,6 +433,7 @@ export function App() {
         open={aiOpen}
         onClose={() => setAiOpen(false)}
         appState={appState}
+        currentUser={currentUser}
       />
     </div>
   );

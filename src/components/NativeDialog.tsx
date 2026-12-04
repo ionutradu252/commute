@@ -7,12 +7,12 @@ interface NativeDialogProps {
   title: string;
   subtitle?: string;
   maxWidthClass?: string;
+  align?: 'center' | 'right';
   children: ReactNode;
 }
 
 /**
- * Accessible native modal dialog wrapper compliant with Modern Web Guidance:
- * uses showModal(), closedby="any" with Safari fallback, and resets returnValue.
+ * Accessible native modal dialog wrapper matching Figma Page 5 modals & drawers.
  */
 export function NativeDialog({
   open,
@@ -20,6 +20,7 @@ export function NativeDialog({
   title,
   subtitle,
   maxWidthClass = 'max-w-xl',
+  align = 'center',
   children,
 }: NativeDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -45,7 +46,6 @@ export function NativeDialog({
       onClose();
     };
 
-    // Fallback for browsers without native closedby="any"
     let pressedOutside = false;
     const isOutside = (e: PointerEvent) => {
       const rect = dialog.getBoundingClientRect();
@@ -85,28 +85,30 @@ export function NativeDialog({
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      className={maxWidthClass}
+      className={`${align === 'right' ? 'dialog-drawer' : maxWidthClass}`}
       {...({ closedby: 'any' } as Record<string, string>)}
     >
-      <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+      <div className="flex items-start justify-between gap-3 px-6 pt-5 pb-3">
         <div>
-          <h1 id={titleId} className="text-lg font-semibold leading-tight text-[var(--text-primary)]">
+          <h1 id={titleId} className="text-[20px] font-semibold leading-snug tracking-tight text-[var(--ink)]">
             {title}
           </h1>
           {subtitle && (
-            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{subtitle}</p>
+            <p className="mt-0.5 text-xs text-[var(--muted)]">{subtitle}</p>
           )}
         </div>
         <button
           type="button"
           onClick={() => dialogRef.current?.close()}
           aria-label="Închide fereastra"
-          className="rounded-lg p-1.5 text-[var(--text-secondary)] transition hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--subtle)] text-[var(--muted)] transition hover:text-[var(--ink)]"
         >
-          <X className="h-5 w-5" />
+          <X className="h-4 w-4" />
         </button>
       </div>
-      <div className="max-h-[78vh] overflow-y-auto p-5">{children}</div>
+      <div className={`flex-1 overflow-y-auto px-6 pb-6 pt-1 ${align === 'right' ? 'flex flex-col' : 'max-h-[80vh]'}`}>
+        {children}
+      </div>
     </dialog>
   );
 }

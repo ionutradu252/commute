@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import L from 'leaflet';
 import {
   CircleMarker,
@@ -7,6 +7,7 @@ import {
   Polyline,
   Popup,
   TileLayer,
+  ZoomControl,
   useMap,
 } from 'react-leaflet';
 import type { CommuteItinerary, LatLng, Ride } from '../types/commute';
@@ -35,7 +36,7 @@ function MapBoundsController({ points }: MapBoundsControllerProps) {
       return;
     }
     const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number]));
-    map.fitBounds(bounds, { padding: [42, 42], maxZoom: 15, animate: true });
+    map.fitBounds(bounds, { padding: [48, 48], maxZoom: 15, animate: true });
   }, [map, points]);
 
   return null;
@@ -44,18 +45,27 @@ function MapBoundsController({ points }: MapBoundsControllerProps) {
 function createPinIcon(label: string, bgColor: string): L.DivIcon {
   return L.divIcon({
     className: '',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:${bgColor};color:#fff;font-size:12px;font-weight:700;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.3);">${label}</div>`,
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:${bgColor};color:#fff;font-size:12px;font-weight:700;border:2.5px solid #fff;box-shadow:0 4px 12px rgba(18,43,54,0.28);">${label}</div>`,
     iconSize: [28, 28],
     iconAnchor: [14, 14],
+  });
+}
+
+function createTransferRingIcon(): L.DivIcon {
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:18px;height:18px;border-radius:9999px;background:#ffffff;border:4px solid #d97706;box-shadow:0 2px 8px rgba(18,43,54,0.25);"></div>`,
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
   });
 }
 
 function createCarIcon(bearingDeg: number): L.DivIcon {
   return L.divIcon({
     className: '',
-    html: `<div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9999px;background:#0F172A;color:#14B8A6;border:2.5px solid #14B8A6;box-shadow:0 4px 12px rgba(0,0,0,0.4);transform:rotate(${Math.round(bearingDeg)}deg);font-size:15px;">▲</div>`,
-    iconSize: [34, 34],
-    iconAnchor: [17, 17],
+    html: `<div style="display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:9999px;background:#087f75;color:#ffffff;border:3px solid #ffffff;box-shadow:0 4px 14px rgba(18,43,54,0.35);transform:rotate(${Math.round(bearingDeg)}deg);font-size:14px;font-weight:700;">▲</div>`,
+    iconSize: [36, 36],
+    iconAnchor: [18, 18],
   });
 }
 
@@ -67,6 +77,11 @@ interface CommuteMapProps {
   liveCarPosition?: { position: LatLng; bearingDeg: number } | null;
   isDarkTheme: boolean;
   heightClass?: string;
+  borderless?: boolean;
+  showLegend?: boolean;
+  legendOffsetClass?: string;
+  floatingTopLeft?: ReactNode;
+  floatingBottom?: ReactNode;
 }
 
 export function CommuteMap({
@@ -77,6 +92,11 @@ export function CommuteMap({
   liveCarPosition,
   isDarkTheme,
   heightClass = 'h-full min-h-[340px]',
+  borderless = false,
+  showLegend = true,
+  legendOffsetClass = 'bottom-3 left-3',
+  floatingTopLeft,
+  floatingBottom,
 }: CommuteMapProps) {
   const tileUrl = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
 
@@ -97,22 +117,24 @@ export function CommuteMap({
     return pts;
   }, [itinerary, previewRides, origin, destination, liveCarPosition]);
 
-  const originIcon = useMemo(() => createPinIcon('A', '#0D9488'), []);
-  const destIcon = useMemo(() => createPinIcon('B', '#E11D48'), []);
-  const transferIcon = useMemo(() => createPinIcon('⇄', '#D97706'), []);
+  const originIcon = useMemo(() => createPinIcon('A', '#087f75'), []);
+  const destIcon = useMemo(() => createPinIcon('B', '#4f46e5'), []);
+  const transferIcon = useMemo(() => createTransferRingIcon(), []);
 
   return (
     <div
-      className={`relative w-full overflow-hidden rounded-2xl border border-[var(--border-subtle)] ${
-        isDarkTheme ? 'commute-map-dark' : ''
-      } ${heightClass}`}
+      className={`relative w-full overflow-hidden ${
+        borderless ? '' : 'rounded-2xl border border-[var(--border)]'
+      } ${isDarkTheme ? 'commute-map-dark' : ''} ${heightClass}`}
     >
       <MapContainer
         center={BUCHAREST_CENTER}
         zoom={12}
+        zoomControl={false}
         className="h-full w-full"
         scrollWheelZoom={true}
       >
+        <ZoomControl position="topright" />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url={tileUrl}
@@ -126,9 +148,9 @@ export function CommuteMap({
               key={ride.id}
               positions={ride.routeCoords.map((p) => [p.lat, p.lng])}
               pathOptions={{
-                color: idx % 2 === 0 ? '#0D9488' : '#4F46E5',
+                color: idx % 2 === 0 ? '#0d9488' : '#4f46e5',
                 weight: 4,
-                opacity: 0.72,
+                opacity: 0.78,
               }}
             >
               <Popup>
@@ -146,14 +168,16 @@ export function CommuteMap({
         {/* Active Selected Multi-Leg Itinerary */}
         {itinerary?.legs.map((leg, idx) => {
           const isDashed = leg.type === 'walk' || leg.type === 'metro';
+          const legColor =
+            leg.type === 'metro' ? '#d97706' : leg.type === 'walk' ? '#10b981' : leg.color;
           return (
             <Polyline
               key={leg.id}
               positions={leg.polyline.map((p) => [p.lat, p.lng])}
               pathOptions={{
-                color: leg.color,
+                color: legColor,
                 weight: leg.type === 'carpool' ? 6 : 4,
-                opacity: 0.92,
+                opacity: 0.94,
                 dashArray: isDashed ? '8 8' : undefined,
               }}
             >
@@ -185,7 +209,7 @@ export function CommuteMap({
           </Marker>
         ))}
 
-        {/* Metro station dots for hybrid routes */}
+        {/* Metro station dots */}
         {itinerary?.legs
           .filter((l) => l.type === 'metro')
           .flatMap((l) =>
@@ -194,7 +218,7 @@ export function CommuteMap({
                 key={`metro-dot-${l.id}-${i}`}
                 center={[pt.lat, pt.lng]}
                 radius={4}
-                pathOptions={{ color: '#FFFFFF', weight: 1.5, fillColor: l.color, fillOpacity: 1 }}
+                pathOptions={{ color: '#FFFFFF', weight: 1.5, fillColor: '#d97706', fillOpacity: 1 }}
               />
             )),
           )}
@@ -221,21 +245,28 @@ export function CommuteMap({
         )}
       </MapContainer>
 
-      {/* Compact Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)]/90 px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-secondary)] shadow-md backdrop-blur">
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-1.5 w-3.5 rounded-full bg-teal-600" /> Șofer 1
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-1.5 w-3.5 rounded-full bg-indigo-600" /> Șofer 2
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-1.5 w-3.5 rounded-full border-b-2 border-dashed border-blue-600" /> Metrou
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="inline-block h-1.5 w-3.5 rounded-full border-b-2 border-dashed border-emerald-500" /> Pe jos
-        </span>
-      </div>
+      {floatingTopLeft && (
+        <div className="pointer-events-none absolute top-3.5 left-3.5 z-[400]">
+          {floatingTopLeft}
+        </div>
+      )}
+
+      {showLegend && (
+        <div
+          className={`pointer-events-none absolute ${legendOffsetClass} z-[400] flex flex-wrap items-center gap-3 rounded-xl border border-[var(--border)] bg-[var(--card)]/95 px-3 py-1.5 text-[11px] font-medium shadow-sm backdrop-blur`}
+        >
+          <span className="text-[var(--brand-text)]">Șofer 1</span>
+          <span className="text-[var(--relay)]">Șofer 2</span>
+          <span className="text-[var(--metro-text)]">Metrorex</span>
+          <span className="text-[var(--muted)]">Pe jos</span>
+        </div>
+      )}
+
+      {floatingBottom && (
+        <div className="pointer-events-auto absolute inset-x-4 bottom-4 z-[400]">
+          {floatingBottom}
+        </div>
+      )}
     </div>
   );
 }

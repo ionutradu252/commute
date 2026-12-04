@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Award, CheckCircle2, Gift, Leaf, QrCode, Sparkles, Ticket, Trees, Wallet } from 'lucide-react';
+import { ArrowRight, Check, Copy, QrCode } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import type { RewardItem, UserProfile, Voucher } from '../types/commute';
 import type { AppStateSnapshot } from '../services/repository';
@@ -19,6 +19,7 @@ export function RewardsEcoView({
   const [confirmReward, setConfirmReward] = useState<RewardItem | null>(null);
   const [activeVoucher, setActiveVoucher] = useState<Voucher | null>(null);
   const [redeeming, setRedeeming] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
 
   const sortedRewards = [...appState.rewards].sort((a, b) => {
     const canA = currentUser.points >= a.pointsCost ? 0 : 1;
@@ -28,7 +29,8 @@ export function RewardsEcoView({
   });
 
   const myVouchers = appState.vouchers.filter((v) => v.userId === currentUser.id);
-  const treesEquivalent = (currentUser.co2SavedKg / 21).toFixed(1);
+  const treesEquivalent = (currentUser.co2SavedKg / 21).toFixed(1).replace('.', ',');
+  const co2Formatted = currentUser.co2SavedKg.toFixed(1).replace('.', ',');
   const estimatedFuelSavedRon = Math.round(currentUser.sharedKm * 0.55);
 
   const badges = [
@@ -37,11 +39,11 @@ export function RewardsEcoView({
       unlocked: currentUser.completedRidesCount >= 1,
     },
     {
-      title: 'Eco Pioneer (25+ kg CO₂)',
+      title: 'Eco Pioneer · 25+ kg CO₂',
       unlocked: currentUser.co2SavedKg >= 25,
     },
     {
-      title: 'Navetist Constant (50+ curse)',
+      title: '50+ curse · Navetist Constant',
       unlocked: currentUser.completedRidesCount >= 50,
     },
   ];
@@ -52,180 +54,199 @@ export function RewardsEcoView({
     try {
       const voucher = await onRedeemReward(confirmReward.id);
       setConfirmReward(null);
+      setCopiedCode(false);
       setActiveVoucher(voucher);
     } finally {
       setRedeeming(false);
     }
   };
 
+  const handleCopyCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // ignore clipboard restrictions
+    }
+  };
+
   return (
-    <div className="flex flex-col gap-6">
-      {/* Eco-Impact KPI Cards */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <div className="surface-card rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
-            <span>Puncte disponibile</span>
-            <Sparkles className="h-4 w-4 text-amber-500" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
+    <div className="flex flex-col gap-7">
+      {/* Page Hero Header (Figma Page 3 & Page 4) */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-[var(--ink)] lg:text-[34px]">
+            Drumuri comune. Impact real.
+          </h1>
+          <p className="mt-1 text-[14px] text-[var(--muted)]">
+            Fiecare kilometru împărțit contează pentru București.
+          </p>
+        </div>
+        <span className="rounded-full bg-[var(--brand-soft)] px-3 py-1 text-[12px] font-semibold text-[var(--brand-text)]">
+          Actualizat astăzi
+        </span>
+      </div>
+
+      {/* 4-Column KPI Bento Grid */}
+      <section className="grid grid-cols-2 gap-3.5 lg:grid-cols-4 lg:gap-4">
+        <div className="surface-card rounded-[16px] p-4 lg:p-5">
+          <p className="text-[12px] font-medium text-[var(--muted)]">Puncte disponibile</p>
+          <p className="mt-2 font-mono-tabular text-[28px] font-semibold leading-none tracking-tight text-[var(--brand-text)] lg:text-[32px]">
             {currentUser.points.toLocaleString('ro-RO')}
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-            Câștigate din curse finalizate
-          </p>
+          <p className="mt-2.5 text-[11px] text-[var(--muted)]">Câștigate din curse finalizate</p>
         </div>
 
-        <div className="surface-card rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
-            <span>CO₂ economisit</span>
-            <Leaf className="h-4 w-4 text-emerald-500" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-emerald-600 dark:text-emerald-400">
-            {currentUser.co2SavedKg} kg
+        <div className="surface-card rounded-[16px] p-4 lg:p-5">
+          <p className="text-[12px] font-medium text-[var(--muted)]">CO₂ economisit</p>
+          <p className="mt-2 font-mono-tabular text-[28px] font-semibold leading-none tracking-tight text-[var(--eco-text)] lg:text-[32px]">
+            {co2Formatted} kg
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-            ~0.145 kg CO₂ / km împărțit
-          </p>
-        </div>
-
-        <div className="surface-card rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
-            <span>Echivalent copaci</span>
-            <Trees className="h-4 w-4 text-teal-500" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
-            {treesEquivalent}
-          </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+          <p className="mt-2.5 text-[11px] text-[var(--muted)]">
             {currentUser.sharedKm} km parcurși împreună
           </p>
         </div>
 
-        <div className="surface-card rounded-2xl p-4 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-medium text-[var(--text-secondary)]">
-            <span>Combustibil salvat</span>
-            <Wallet className="h-4 w-4 text-indigo-500" />
-          </div>
-          <p className="mt-2 text-2xl font-extrabold text-[var(--text-primary)]">
+        <div className="surface-card rounded-[16px] p-4 lg:p-5">
+          <p className="text-[12px] font-medium text-[var(--muted)]">Echivalent copaci</p>
+          <p className="mt-2 font-mono-tabular text-[28px] font-semibold leading-none tracking-tight text-[var(--eco-text)] lg:text-[32px]">
+            {treesEquivalent}
+          </p>
+          <p className="mt-2.5 text-[11px] text-[var(--muted)]">Un oraș mai respirabil</p>
+        </div>
+
+        <div className="surface-card rounded-[16px] p-4 lg:p-5">
+          <p className="text-[12px] font-medium text-[var(--muted)]">Combustibil economisit</p>
+          <p className="mt-2 font-mono-tabular text-[28px] font-semibold leading-none tracking-tight text-[var(--ink)] lg:text-[32px]">
             ~{estimatedFuelSavedRon} RON
           </p>
-          <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
-            Impact estimat în comunitate
-          </p>
+          <p className="mt-2.5 text-[11px] text-[var(--muted)]">Impact estimat în comunitate</p>
         </div>
       </section>
 
-      {/* Achievement Badges */}
-      <section className="surface-card rounded-2xl p-4 shadow-sm">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-          <Award className="h-4 w-4 text-amber-500" /> Realizări Eco
-        </h3>
-        <div className="flex flex-wrap gap-2">
-          {badges.map((b) => (
-            <span
-              key={b.title}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold ${
-                b.unlocked
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                  : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-              }`}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-              {b.title}
-            </span>
-          ))}
-        </div>
-      </section>
-
-      {/* Rewards Marketplace */}
-      <section>
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-base font-bold text-[var(--text-primary)]">
-            <Gift className="h-5 w-5 text-teal-500" /> Catalog Recompense Parteneri
-          </h3>
-          <span className="text-xs text-[var(--text-secondary)]">
-            Sortate după disponibilitate
+      {/* Achievement Badges Strip */}
+      <section className="flex flex-wrap items-center gap-2.5">
+        <span className="mr-1 text-[14px] font-semibold text-[var(--ink)]">Realizări Eco</span>
+        {badges.map((b) => (
+          <span
+            key={b.title}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-semibold ${
+              b.unlocked
+                ? 'bg-[var(--brand-soft)] text-[var(--brand-text)]'
+                : 'bg-[var(--subtle)] text-[var(--muted)]'
+            }`}
+          >
+            {b.unlocked && <Check className="h-3.5 w-3.5" />}
+            {b.title}
           </span>
+        ))}
+      </section>
+
+      {/* Partner Rewards Catalog (3x2 Grid) */}
+      <section>
+        <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[18px] font-semibold text-[var(--ink)]">
+            Catalog Recompense Parteneri
+          </h2>
+          <span className="text-[12px] text-[var(--muted)]">Sortate după disponibilitate</span>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {sortedRewards.map((reward) => {
             const canAfford = currentUser.points >= reward.pointsCost;
+            const progressPct = Math.min(100, Math.round((currentUser.points / reward.pointsCost) * 100));
             return (
               <article
                 key={reward.id}
-                className="surface-card flex flex-col justify-between overflow-hidden rounded-2xl shadow-sm"
+                className="surface-card flex flex-col justify-between gap-4 rounded-[18px] p-5"
               >
                 <div>
-                  <div
-                    className="flex items-center justify-between px-4 py-3 text-white"
-                    style={{ backgroundColor: reward.accentColor }}
-                  >
-                    <span className="text-xs font-bold uppercase tracking-wider">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="text-[15px] font-semibold"
+                      style={{ color: reward.accentColor }}
+                    >
                       {reward.partnerName}
                     </span>
-                    <span className="rounded-full bg-black/25 px-2.5 py-0.5 text-xs font-bold">
+                    <span className="rounded-full bg-[var(--subtle)] px-2.5 py-0.5 font-mono-tabular text-[11px] font-semibold text-[var(--ink)]">
                       {reward.pointsCost} pct
                     </span>
                   </div>
-                  <div className="p-4">
-                    <h4 className="text-sm font-bold text-[var(--text-primary)]">
-                      {reward.title}
-                    </h4>
-                    <p className="mt-1 text-xs leading-relaxed text-[var(--text-secondary)]">
-                      {reward.description}
-                    </p>
-                  </div>
+                  <h3 className="mt-2 text-[15px] font-semibold text-[var(--ink)]">
+                    {reward.title}
+                  </h3>
+                  <p className="mt-1 text-[12px] leading-relaxed text-[var(--muted)]">
+                    {reward.description}
+                  </p>
                 </div>
 
-                <div className="px-4 pb-4">
+                {canAfford ? (
                   <button
                     type="button"
-                    disabled={!canAfford}
                     onClick={() => setConfirmReward(reward)}
-                    className={`w-full rounded-xl py-2.5 text-xs font-semibold transition ${
-                      canAfford
-                        ? 'bg-teal-600 text-white hover:bg-teal-700'
-                        : 'cursor-not-allowed bg-[var(--bg-subtle)] text-[var(--text-muted)]'
-                    }`}
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-[12px] bg-[var(--subtle)] py-2.5 text-[13px] font-semibold text-[var(--ink)] transition hover:bg-[var(--action)] hover:text-white"
                   >
-                    {canAfford
-                      ? 'Revendică Voucher QR'
-                      : `Mai ai nevoie de ${reward.pointsCost - currentUser.points} pct`}
+                    Revendică Voucher QR <ArrowRight className="h-3.5 w-3.5" />
                   </button>
-                </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--subtle)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--brand)]"
+                        style={{ width: `${progressPct}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between font-mono-tabular text-[11px] text-[var(--muted)]">
+                      <span>
+                        {currentUser.points.toLocaleString('ro-RO')} / {reward.pointsCost} pct
+                      </span>
+                      <span>Mai ai nevoie de {reward.pointsCost - currentUser.points} pct</span>
+                    </div>
+                  </div>
+                )}
               </article>
             );
           })}
         </div>
       </section>
 
-      {/* My Redeemed Vouchers */}
-      <section className="surface-card rounded-2xl p-4 shadow-sm">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
-          <Ticket className="h-4 w-4 text-indigo-500" /> Voucherele mele ({myVouchers.length})
-        </h3>
-        {myVouchers.length === 0 ? (
-          <p className="text-xs text-[var(--text-secondary)]">
-            Nu ai revendicat niciun voucher încă. Alege o recompensă din catalogul de mai sus!
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {/* My Redeemed Vouchers Bar */}
+      <section className="surface-card rounded-[16px] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h3 className="text-[15px] font-semibold text-[var(--ink)]">Voucherele mele</h3>
+            <span className="rounded-full bg-[var(--subtle)] px-2.5 py-0.5 font-mono-tabular text-[11px] font-medium text-[var(--muted)]">
+              {myVouchers.length} {myVouchers.length === 1 ? 'voucher' : 'vouchere'}
+            </span>
+          </div>
+          {myVouchers.length === 0 && (
+            <p className="text-[12px] text-[var(--muted)]">
+              Niciun voucher încă. Alege o recompensă și transformă punctele în ceva bun.
+            </p>
+          )}
+        </div>
+
+        {myVouchers.length > 0 && (
+          <div className="mt-3 grid grid-cols-1 gap-2.5 md:grid-cols-2">
             {myVouchers.map((v) => (
               <div
                 key={v.id}
-                className="surface-subtle flex items-center justify-between gap-3 rounded-xl p-3"
+                className="flex items-center justify-between gap-3 rounded-[12px] bg-[var(--subtle)] px-3.5 py-2.5"
               >
                 <div>
-                  <p className="text-sm font-semibold text-[var(--text-primary)]">{v.title}</p>
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    {v.partnerName} • Cod: <code className="font-mono font-bold">{v.code}</code>
+                  <p className="text-[13px] font-semibold text-[var(--ink)]">{v.title}</p>
+                  <p className="text-[11px] text-[var(--muted)]">
+                    {v.partnerName} · <code className="font-mono-tabular font-semibold">{v.code}</code>
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setActiveVoucher(v)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700"
+                  onClick={() => {
+                    setCopiedCode(false);
+                    setActiveVoucher(v);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-[10px] bg-[var(--action)] px-3 py-1.5 text-[12px] font-semibold text-white hover:bg-[var(--action-hover)]"
                 >
                   <QrCode className="h-3.5 w-3.5" /> Arată QR
                 </button>
@@ -244,16 +265,16 @@ export function RewardsEcoView({
       >
         {confirmReward && (
           <div className="flex flex-col gap-4">
-            <p className="text-sm text-[var(--text-primary)]">
-              Ești sigur că vrei să revendici{' '}
-              <strong>{confirmReward.title}</strong> ({confirmReward.partnerName}) pentru{' '}
-              <strong>{confirmReward.pointsCost} puncte</strong>?
+            <p className="text-sm text-[var(--ink)]">
+              Ești sigur că vrei să revendici <strong>{confirmReward.title}</strong> (
+              {confirmReward.partnerName}) pentru{' '}
+              <strong className="font-mono-tabular">{confirmReward.pointsCost} puncte</strong>?
             </p>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConfirmReward(null)}
-                className="rounded-xl border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)]"
+                className="rounded-[12px] bg-[var(--subtle)] px-4 py-2 text-sm font-medium text-[var(--ink)]"
               >
                 Anulează
               </button>
@@ -261,7 +282,7 @@ export function RewardsEcoView({
                 type="button"
                 disabled={redeeming}
                 onClick={handleConfirmRedeem}
-                className="rounded-xl bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-50"
+                className="rounded-[12px] bg-[var(--action)] px-5 py-2 text-sm font-semibold text-white hover:bg-[var(--action-hover)] disabled:opacity-50"
               >
                 {redeeming ? 'Se generează...' : 'Confirmă & Generează QR'}
               </button>
@@ -270,33 +291,53 @@ export function RewardsEcoView({
         )}
       </NativeDialog>
 
-      {/* Voucher QR Code Dialog */}
+      {/* Voucher QR Code Dialog (Figma Page 5) */}
       <NativeDialog
         open={Boolean(activeVoucher)}
         onClose={() => setActiveVoucher(null)}
-        title={activeVoucher?.title ?? 'Voucher'}
-        subtitle={activeVoucher ? `Partener: ${activeVoucher.partnerName}` : undefined}
+        title="Voucher QR"
+        subtitle={activeVoucher ? `Recompensă revendicată · ${activeVoucher.partnerName}` : undefined}
         maxWidthClass="max-w-sm"
       >
         {activeVoucher && (
           <div className="flex flex-col items-center gap-4 text-center">
-            <p className="text-xs text-[var(--text-secondary)]">
-              Prezintă acest cod QR unic la casa partenerului:
-            </p>
-            <div className="rounded-2xl border border-[var(--border-subtle)] bg-white p-4">
-              <QRCodeSVG value={`COMMUTE:${activeVoucher.code}:${activeVoucher.partnerName}`} size={184} />
+            <div>
+              <p className="text-[24px] font-semibold text-[var(--brand-text)]">
+                {activeVoucher.partnerName}
+              </p>
+              <p className="mt-0.5 text-[15px] font-semibold text-[var(--ink)]">
+                {activeVoucher.title}
+              </p>
             </div>
-            <div className="surface-subtle w-full rounded-xl px-3 py-2">
-              <span className="font-mono text-sm font-bold tracking-wider text-[var(--text-primary)]">
+
+            <div className="rounded-2xl border border-[var(--border)] bg-white p-4">
+              <QRCodeSVG
+                value={`COMMUTE:${activeVoucher.code}:${activeVoucher.partnerName}`}
+                size={172}
+                fgColor="#122b36"
+              />
+            </div>
+
+            <div>
+              <p className="font-mono-tabular text-[20px] font-semibold tracking-wider text-[var(--ink)]">
                 {activeVoucher.code}
-              </span>
+              </p>
+              <p className="mt-1 text-[12px] text-[var(--muted)]">
+                Arată codul la casă · o singură utilizare
+              </p>
             </div>
+
+            <span className="rounded-full bg-[var(--brand-soft)] px-3 py-1 font-mono-tabular text-[11px] font-semibold text-[var(--brand-text)]">
+              Voucher activ · {activeVoucher.pointsSpent} pct
+            </span>
+
             <button
               type="button"
-              onClick={() => setActiveVoucher(null)}
-              className="w-full rounded-xl bg-teal-600 py-2.5 text-sm font-semibold text-white hover:bg-teal-700"
+              onClick={() => handleCopyCode(activeVoucher.code)}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-[12px] bg-[var(--action)] py-3 text-sm font-semibold text-white transition hover:bg-[var(--action-hover)]"
             >
-              Gata
+              {copiedCode ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+              {copiedCode ? 'Cod copiat!' : 'Copiază codul'}
             </button>
           </div>
         )}

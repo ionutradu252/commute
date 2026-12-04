@@ -10,22 +10,42 @@
     color-scheme: light;
   }
 
-  --bg-app: light-dark(#f4f7f9, #0b1120);
-  --bg-surface: light-dark(#ffffff, #111a2e);
-  --bg-subtle: light-dark(#edf2f7, #1a2540);
-  --bg-card-hover: light-dark(#f8fafc, #17233b);
-  --border-subtle: light-dark(#dbe4ee, #26334d);
-  --text-primary: light-dark(#0f172a, #f1f5f9);
-  --text-secondary: light-dark(#475569, #94a3b8);
-  --text-muted: light-dark(#64748b, #64748b);
+  /* Figma Page 1 & Page 2 Design System Tokens */
+  --canvas: light-dark(#f7f9fb, #0b1120);
+  --card: light-dark(#ffffff, #111a2e);
+  --subtle: light-dark(#eef2f6, #18233a);
+  --card-hover: light-dark(#f4f7fa, #17233b);
+  --border: light-dark(#dfe5eb, #24324d);
+  --ink: light-dark(#122b36, #eff5fa);
+  --muted: light-dark(#576975, #aab9cc);
+  --muted-2: light-dark(#768792, #8596ab);
 
-  --brand-teal: light-dark(#0d9488, #14b8a6);
-  --brand-teal-soft: light-dark(#ccfbf1, #134e4a);
-  --brand-indigo: light-dark(#4f46e5, #818cf8);
-  --brand-indigo-soft: light-dark(#e0e7ff, #312e81);
-  --brand-emerald: light-dark(#059669, #34d399);
-  --brand-amber: light-dark(#d97706, #fbbf24);
-  --brand-rose: light-dark(#e11d48, #fb7185);
+  --brand: light-dark(#0d9488, #14b8a6);
+  --action: light-dark(#087f75, #0d9488);
+  --action-hover: light-dark(#066b62, #14b8a6);
+  --brand-text: light-dark(#08766d, #5eead4);
+  --brand-soft: light-dark(#e3f4ef, #133b3b);
+
+  --relay: light-dark(#4f46e5, #818cf8);
+  --relay-soft: light-dark(#edebff, #232255);
+  --metro-text: light-dark(#9a5904, #fbbf24);
+  --metro-soft: light-dark(#fff3df, #3d2a0d);
+  --eco-text: light-dark(#08794f, #34d399);
+  --rose-text: light-dark(#be123c, #fb7185);
+  --rose-soft: light-dark(#ffe4e6, #3b1220);
+
+  --ink-pill-bg: light-dark(#122b36, #eff5fa);
+  --ink-pill-text: light-dark(#ffffff, #0b1120);
+
+  /* Compatibility aliases */
+  --bg-app: var(--canvas);
+  --bg-surface: var(--card);
+  --bg-subtle: var(--subtle);
+  --bg-card-hover: var(--card-hover);
+  --border-subtle: var(--border);
+  --text-primary: var(--ink);
+  --text-secondary: var(--muted);
+  --text-muted: var(--muted-2);
 }
 
 html,
@@ -33,33 +53,38 @@ body,
 #root {
   height: 100%;
   margin: 0;
-  background-color: var(--bg-app);
-  color: var(--text-primary);
-  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background-color: var(--canvas);
+  color: var(--ink);
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
+.font-mono-tabular {
+  font-family: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
 .surface-card {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  background-color: var(--card);
+  border: 1px solid var(--border);
 }
 
 .surface-subtle {
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-subtle);
+  background-color: var(--subtle);
+  border: 1px solid var(--border);
 }
 
 /* Accessible native <dialog> top-layer rules (Modern Web Guidance) */
 dialog {
-  color: var(--text-primary);
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
-  border-radius: 1rem;
+  color: var(--ink);
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 1.5rem;
   padding: 0;
   max-width: min(92vw, 38rem);
   width: 100%;
   margin: auto;
-  box-shadow: 0 24px 60px -12px rgb(15 23 42 / 0.45);
+  box-shadow: 0 24px 64px -12px rgb(18 43 54 / 0.35);
 }
 
 dialog[open] {
@@ -74,21 +99,30 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(15 23 42 / 0.6);
+  background: rgb(18 43 54 / 0.45);
   backdrop-filter: blur(4px);
+}
+
+@media (min-width: 768px) {
+  dialog.dialog-drawer {
+    margin: 1rem 1rem 1rem auto;
+    height: calc(100vh - 2rem);
+    max-height: calc(100vh - 2rem);
+    max-width: 26rem;
+  }
 }
 
 /* Validation only after user interaction */
 input:is(:user-invalid, .user-invalid-fallback),
 select:is(:user-invalid, .user-invalid-fallback),
 textarea:is(:user-invalid, .user-invalid-fallback) {
-  border-color: var(--brand-rose);
+  border-color: var(--rose-text);
 }
 
 input:user-valid,
 select:user-valid,
 textarea:user-valid {
-  border-color: var(--brand-emerald);
+  border-color: var(--eco-text);
 }
 
 .visually-hidden:where(:not(:focus-within, :active)) {
@@ -103,7 +137,6 @@ textarea:user-valid {
   white-space: nowrap !important;
 }
 
-/* Ensure Leaflet map tiles and controls play well with theme */
 .leaflet-container {
   font-family: inherit;
   z-index: 1;
