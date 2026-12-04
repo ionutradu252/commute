@@ -12,8 +12,9 @@ export function CommuteLogo({
   size = 'md',
   showWordmark = true,
 }: CommuteLogoProps) {
-  const routesSrc = isDarkTheme ? '/brand/routes-dark.svg' : '/brand/routes-light.svg';
-  const terminalSrc = isDarkTheme ? '/brand/terminal-dark.svg' : '/brand/terminal-light.svg';
+  const base = import.meta.env.BASE_URL;
+  const routesSrc = isDarkTheme ? `${base}brand/routes-dark.svg` : `${base}brand/routes-light.svg`;
+  const terminalSrc = isDarkTheme ? `${base}brand/terminal-dark.svg` : `${base}brand/terminal-light.svg`;
   const iconDim = size === 'sm' ? 'size-7' : 'size-8';
   const textClass = size === 'sm' ? 'text-[19px]' : 'text-[22px]';
 
