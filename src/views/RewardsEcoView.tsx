@@ -147,9 +147,11 @@ export function RewardsEcoView({
       <section>
         <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[18px] font-semibold text-[var(--ink)]">
-            Catalog Recompense Parteneri
+            Catalog Recompense
           </h2>
-          <span className="text-[12px] text-[var(--muted)]">Sortate după disponibilitate</span>
+          <span className="text-[12px] text-[var(--muted)]">
+            Catalog demonstrativ · Sortate după disponibilitate
+          </span>
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

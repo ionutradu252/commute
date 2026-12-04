@@ -162,7 +162,7 @@ describe('LocalDemoRepository Atomic Workflows', () => {
 
     // Redeem a reward -> deducts points & produces CMT-* QR voucher
     const userBeforeRedeem = afterComplete.users.find((u) => u.id === afterComplete.currentUserId)!;
-    const { state: afterRedeem, voucher } = await repo.redeemReward('rew-5togo-coffee');
+    const { state: afterRedeem, voucher } = await repo.redeemReward('rew-coffee');
     const userAfterRedeem = afterRedeem.users.find((u) => u.id === afterRedeem.currentUserId)!;
     expect(voucher.code).toMatch(/^CMT-/);
     expect(userAfterRedeem.points).toBe(userBeforeRedeem.points - 350);
