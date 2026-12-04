@@ -66,6 +66,27 @@ function getPolylineCacheKey(id: string, pts: LatLng[]): string {
   return `${id}:${pts.length}:${first.lat.toFixed(4)},${first.lng.toFixed(4)}->${last.lat.toFixed(4)},${last.lng.toFixed(4)}`;
 }
 
+function getMetroDisplayColor(
+  legColor: string,
+  lineCode?: string,
+  isDarkTheme = false,
+): string {
+  switch (lineCode) {
+    case 'M1':
+      return isDarkTheme ? '#facc15' : '#d97706';
+    case 'M2':
+      return isDarkTheme ? '#60a5fa' : '#2563eb';
+    case 'M3':
+      return isDarkTheme ? '#f87171' : '#dc2626';
+    case 'M4':
+      return isDarkTheme ? '#4ade80' : '#16a34a';
+    case 'M5':
+      return isDarkTheme ? '#fb923c' : '#ea580c';
+    default:
+      return legColor || (isDarkTheme ? '#fbbf24' : '#d97706');
+  }
+}
+
 function createPinIcon(label: string, bgColor: string, haloRgba: string): L.DivIcon {
   return L.divIcon({
     className: '',
@@ -399,6 +420,7 @@ export function CommuteMap({
           }
 
           if (leg.type === 'metro') {
+            const lineColor = getMetroDisplayColor(leg.color, leg.metroLines?.[0], isDarkTheme);
             return (
               <span key={leg.id}>
                 <Polyline
@@ -415,7 +437,7 @@ export function CommuteMap({
                 <Polyline
                   positions={positions}
                   pathOptions={{
-                    color: metroStrokeColor,
+                    color: lineColor,
                     weight: 4.5,
                     opacity: 0.96,
                     dashArray: '10 7',
@@ -501,6 +523,9 @@ export function CommuteMap({
         {itinerary?.legs.slice(0, -1).map((leg, idx) => {
           const nextLeg = itinerary.legs[idx + 1];
           const isMetroTransfer = leg.type === 'metro' || nextLeg?.type === 'metro';
+          const isMetroToMetro = leg.type === 'metro' && nextLeg?.type === 'metro';
+          const fromLine = leg.metroLines?.[0];
+          const toLine = nextLeg?.metroLines?.[0];
           return (
             <Marker
               key={`xfer-${leg.id}`}
@@ -508,10 +533,16 @@ export function CommuteMap({
               icon={isMetroTransfer ? metroTransferIcon : relayTransferIcon}
             >
               <Tooltip direction="top" offset={[0, -10]}>
-                Transfer: {leg.toLabel}
+                {isMetroToMetro && fromLine && toLine
+                  ? `Schimb metrou la ${leg.toLabel} (${fromLine} → ${toLine})`
+                  : `Transfer: ${leg.toLabel}`}
               </Tooltip>
               <Popup>
-                <span className="text-xs font-medium">Punct de transfer: {leg.toLabel}</span>
+                <span className="text-xs font-medium">
+                  {isMetroToMetro && fromLine && toLine
+                    ? `Schimb metrou: ${fromLine} → ${toLine} la ${leg.toLabel}`
+                    : `Punct de transfer: ${leg.toLabel}`}
+                </span>
               </Popup>
             </Marker>
           );
@@ -520,8 +551,10 @@ export function CommuteMap({
         {/* Metro station dots */}
         {itinerary?.legs
           .filter((l) => l.type === 'metro')
-          .flatMap((l) =>
-            l.polyline.map((pt, i) => (
+          .flatMap((l) => {
+            const lineCode = l.metroLines?.[0];
+            const dotColor = getMetroDisplayColor(l.color, lineCode, isDarkTheme);
+            return l.polyline.map((pt, i) => (
               <CircleMarker
                 key={`metro-dot-${l.id}-${i}`}
                 center={[pt.lat, pt.lng]}
@@ -529,18 +562,18 @@ export function CommuteMap({
                 pathOptions={{
                   color: '#FFFFFF',
                   weight: 1.5,
-                  fillColor: metroStrokeColor,
+                  fillColor: dotColor,
                   fillOpacity: 1,
                 }}
               >
                 {l.metroStations?.[i] && (
                   <Tooltip direction="top" offset={[0, -6]}>
-                    {l.metroStations[i]}
+                    {lineCode ? `${l.metroStations[i]} · ${lineCode}` : l.metroStations[i]}
                   </Tooltip>
                 )}
               </CircleMarker>
-            )),
-          )}
+            ));
+          })}
 
         {origin && (
           <Marker position={[origin.lat, origin.lng]} icon={originIcon}>

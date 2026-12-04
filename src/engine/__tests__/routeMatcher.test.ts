@@ -53,6 +53,20 @@ describe('Bucharest Metro Graph (Dijkstra)', () => {
     expect(nearest.length).toBeGreaterThan(0);
     expect(nearest[0].station.id).toBe('pipera');
   });
+
+  it('splits multi-line metro routes (M5 -> M1) into separate per-line segments at Eroilor', () => {
+    const res = findMetroRoute('parc-drumul-taberei', 'dristor');
+    expect(res).not.toBeNull();
+    expect(res!.lines).toEqual(['M5', 'M1']);
+    expect(res!.transfers).toBe(1);
+    expect(res!.segments).toHaveLength(2);
+    expect(res!.segments[0].line).toBe('M5');
+    expect(res!.segments[0].stations.at(-1)?.name).toBe('Eroilor');
+    expect(res!.segments[1].line).toBe('M1');
+    expect(res!.segments[1].stations[0].name).toBe('Eroilor');
+    const sumMinutes = res!.segments.reduce((s, seg) => s + seg.durationMinutes, 0);
+    expect(sumMinutes).toBe(res!.totalMinutes);
+  });
 });
 
 describe('Intermodal Route Matcher', () => {
@@ -113,6 +127,14 @@ describe('Intermodal Route Matcher', () => {
 
     expect(hybrid).toBeDefined();
     expect(hybrid!.legs.some((l) => l.type === 'metro')).toBe(true);
+
+    const ioanaHybrid = results.find((r) => r.kind === 'hybrid' && r.id.includes('ioana'));
+    expect(ioanaHybrid).toBeDefined();
+    const metroLegs = ioanaHybrid!.legs.filter((l) => l.type === 'metro');
+    expect(metroLegs).toHaveLength(2);
+    expect(metroLegs[0].metroLines).toEqual(['M5']);
+    expect(metroLegs[1].metroLines).toEqual(['M1']);
+    expect(metroLegs[0].toLabel).toBe('Eroilor');
   });
 });
 

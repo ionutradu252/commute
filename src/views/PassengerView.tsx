@@ -196,6 +196,10 @@ export function PassengerView({
           key={leg.id}
           className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-[var(--metro-soft)] px-2.5 py-1.5 text-[12px] font-semibold text-[var(--metro-text)]"
         >
+          <span
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: leg.color }}
+          />
           <TrainFront className="h-3.5 w-3.5 shrink-0" />
           <span className="truncate">
             {leg.metroLines?.[0] ?? 'M'} · {leg.durationMinutes}m
@@ -253,7 +257,7 @@ export function PassengerView({
           <span className="font-mono-tabular text-[var(--muted)]">Scor {it.matchScore}%</span>
         </div>
 
-        <div className="mt-2.5 flex items-center gap-2">
+        <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
           {visualLegs.map((leg, idx) => renderLegChip(leg, idx))}
         </div>
 
@@ -606,9 +610,12 @@ export function PassengerView({
         </span>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-2.5 border-t border-[var(--border)] pt-3 sm:grid-cols-3">
-        {selectedItinerary.legs.slice(0, 3).map((leg, idx) => (
-          <div key={leg.id} className="flex items-center gap-2.5 min-w-0">
+      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2.5 border-t border-[var(--border)] pt-3">
+        {(selectedItinerary.legs.length <= 4
+          ? selectedItinerary.legs
+          : selectedItinerary.legs.filter((l) => l.type !== 'walk')
+        ).map((leg, idx) => (
+          <div key={leg.id} className="flex min-w-[140px] flex-1 items-center gap-2.5">
             <span
               className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full font-mono-tabular text-[11px] font-semibold ${
                 leg.type === 'metro'
@@ -625,7 +632,7 @@ export function PassengerView({
                 {leg.type === 'carpool'
                   ? leg.ride?.driverName ?? leg.label
                   : leg.type === 'metro'
-                    ? `Metrou spre ${leg.toLabel}`
+                    ? `${leg.fromLabel} → ${leg.toLabel}`
                     : leg.toLabel}
               </p>
               <p className="truncate font-mono-tabular text-[11px] text-[var(--muted)]">

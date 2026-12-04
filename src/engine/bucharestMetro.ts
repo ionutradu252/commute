@@ -151,9 +151,18 @@ for (const [a, b, line, minutes] of RAW_CONNECTIONS) {
   ADJACENCY.get(b)?.push({ to: a, line, minutes });
 }
 
+export interface MetroLineSegment {
+  line: MetroLineCode;
+  color: string;
+  stations: MetroStation[];
+  durationMinutes: number;
+  polyline: LatLng[];
+}
+
 export interface MetroRouteResult {
   stations: MetroStation[];
   lines: MetroLineCode[];
+  segments: MetroLineSegment[];
   totalMinutes: number;
   transfers: number;
   polyline: LatLng[];
@@ -191,6 +200,8 @@ export function findMetroRoute(fromId: string, toId: string): MetroRouteResult |
     transfers: number;
     path: string[];
     linesUsed: MetroLineCode[];
+    edgeLines: MetroLineCode[];
+    edgeMinutes: number[];
   }
 
   const bestCost = new Map<string, number>();
@@ -202,6 +213,8 @@ export function findMetroRoute(fromId: string, toId: string): MetroRouteResult |
       transfers: 0,
       path: [fromId],
       linesUsed: [],
+      edgeLines: [],
+      edgeMinutes: [],
     },
   ];
 
@@ -239,6 +252,8 @@ export function findMetroRoute(fromId: string, toId: string): MetroRouteResult |
           transfers: current.transfers + (isTransfer ? 1 : 0),
           path: [...current.path, edge.to],
           linesUsed: nextLines,
+          edgeLines: [...current.edgeLines, edge.line],
+          edgeMinutes: [...current.edgeMinutes, edge.minutes],
         });
       }
     }
@@ -250,6 +265,31 @@ export function findMetroRoute(fromId: string, toId: string): MetroRouteResult |
     .map((id) => STATION_MAP.get(id))
     .filter((s): s is MetroStation => Boolean(s));
 
+  const segments: MetroLineSegment[] = [];
+  if (winner.edgeLines.length > 0 && stations.length === winner.edgeLines.length + 1) {
+    let segStartEdge = 0;
+    for (let i = 1; i <= winner.edgeLines.length; i++) {
+      const isBoundary = i === winner.edgeLines.length || winner.edgeLines[i] !== winner.edgeLines[segStartEdge];
+      if (!isBoundary) continue;
+
+      const line = winner.edgeLines[segStartEdge];
+      const segStations = stations.slice(segStartEdge, i + 1);
+      const rideMinutes = winner.edgeMinutes
+        .slice(segStartEdge, i)
+        .reduce((sum, m) => sum + m, 0);
+      const overhead = segments.length === 0 ? 3 : 4;
+
+      segments.push({
+        line,
+        color: METRO_LINE_COLORS[line],
+        stations: segStations,
+        durationMinutes: rideMinutes + overhead,
+        polyline: segStations.map((s) => s.coords),
+      });
+      segStartEdge = i;
+    }
+  }
+
   // Add 3 min average platform wait time
   const totalMinutes = winner.cost + 3;
   const primaryLine = winner.linesUsed[0] ?? 'M2';
@@ -257,6 +297,7 @@ export function findMetroRoute(fromId: string, toId: string): MetroRouteResult |
   return {
     stations,
     lines: winner.linesUsed,
+    segments,
     totalMinutes,
     transfers: winner.transfers,
     polyline: stations.map((s) => s.coords),

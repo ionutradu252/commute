@@ -13,6 +13,71 @@ export interface RoadRouteResult {
   fromFallback: boolean;
 }
 
+function decodePolyline6(encoded: string): LatLng[] {
+  const coords: LatLng[] = [];
+  let index = 0;
+  let lat = 0;
+  let lng = 0;
+
+  while (index < encoded.length) {
+    let shift = 0;
+    let result = 0;
+    let byte: number;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lat += result & 1 ? ~(result >> 1) : result >> 1;
+
+    shift = 0;
+    result = 0;
+    do {
+      byte = encoded.charCodeAt(index++) - 63;
+      result |= (byte & 0x1f) << shift;
+      shift += 5;
+    } while (byte >= 0x20);
+    lng += result & 1 ? ~(result >> 1) : result >> 1;
+
+    coords.push({ lat: lat / 1e6, lng: lng / 1e6 });
+  }
+
+  return coords;
+}
+
+async function fetchValhallaAttempt(
+  start: LatLng,
+  end: LatLng,
+  heading?: number,
+): Promise<{ coords: LatLng[]; durationMinutes: number; distanceKm: number } | null> {
+  const locationExtra =
+    heading !== undefined ? { heading, heading_tolerance: 90, radius: 150 } : {};
+  const response = await fetch('https://valhalla1.openstreetmap.de/route', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      locations: [
+        { lat: start.lat, lon: start.lng, ...locationExtra },
+        { lat: end.lat, lon: end.lng, ...locationExtra },
+      ],
+      costing: 'auto',
+    }),
+    signal: AbortSignal.timeout(4500),
+  });
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  const shape: string | undefined = data?.trip?.legs?.[0]?.shape;
+  if (!shape) return null;
+
+  const coords = decodePolyline6(shape);
+  if (coords.length < 2) return null;
+
+  const distanceKm = Number((data?.trip?.summary?.length ?? 5).toFixed(1));
+  const durationMinutes = Math.max(4, Math.round((data?.trip?.summary?.time ?? 900) / 60));
+  return { coords, durationMinutes, distanceKm };
+}
+
 async function fetchOsrmAttempt(
   url: string,
 ): Promise<{ coords: LatLng[]; durationMinutes: number; distanceKm: number } | null> {
@@ -37,6 +102,13 @@ async function requestOsrmDirect(
   end: LatLng,
 ): Promise<{ coords: LatLng[]; durationMinutes: number; distanceKm: number }> {
   const heading = Math.round(bearingDegrees(start, end)) % 360;
+
+  const valhallaDirectional = await fetchValhallaAttempt(start, end, heading).catch(() => null);
+  if (valhallaDirectional) return valhallaDirectional;
+
+  const valhallaPlain = await fetchValhallaAttempt(start, end).catch(() => null);
+  if (valhallaPlain) return valhallaPlain;
+
   const baseUrl =
     `https://router.project-osrm.org/route/v1/driving/` +
     `${start.lng},${start.lat};${end.lng},${end.lat}` +
@@ -49,7 +121,7 @@ async function requestOsrmDirect(
   const fallbackResult = await fetchOsrmAttempt(baseUrl);
   if (fallbackResult) return fallbackResult;
 
-  throw new Error('Empty OSRM geometry');
+  throw new Error('Empty routing geometry');
 }
 
 /**

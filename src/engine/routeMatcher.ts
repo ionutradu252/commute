@@ -6,9 +6,9 @@ import type {
 } from '../types/commute';
 import {
   BUCHAREST_METRO_STATIONS,
-  METRO_LINE_COLORS,
   findMetroRoute,
   findNearestMetroStations,
+  type MetroRouteResult,
 } from './bucharestMetro';
 import {
   calculateCo2SavedKg,
@@ -60,6 +60,28 @@ function buildWalkLeg(
     polyline: [fromCoords, toCoords],
     color: '#10B981',
   };
+}
+
+function buildMetroLegs(idPrefix: string, metro: MetroRouteResult): CommuteLeg[] {
+  return metro.segments.map((seg, idx) => {
+    const stationsCount = seg.stations.length - 1;
+    return {
+      id: `${idPrefix}-${seg.line}-${idx}`,
+      type: 'metro',
+      label: `Metrou ${seg.line} (${stationsCount} ${stationsCount === 1 ? 'stație' : 'stații'})`,
+      fromLabel: seg.stations[0].name,
+      toLabel: seg.stations[seg.stations.length - 1].name,
+      fromCoords: seg.stations[0].coords,
+      toCoords: seg.stations[seg.stations.length - 1].coords,
+      durationMinutes: seg.durationMinutes,
+      distanceMeters: Math.round(polylineDistanceMeters(seg.polyline)),
+      polyline: seg.polyline,
+      color: seg.color,
+      metroLines: [seg.line],
+      metroStations: seg.stations.map((s) => s.name),
+      transfers: idx > 0 ? 1 : 0,
+    };
+  });
 }
 
 function buildCarpoolLeg(
@@ -477,22 +499,7 @@ export function findCommuteItineraries(
         }
 
         const metroDistM = polylineDistanceMeters(bestHub.metro.polyline);
-        legs.push({
-          id: `hyb-a-metro-${ride.id}`,
-          type: 'metro',
-          label: `Metrou ${bestHub.metro.lines.join(' → ')} (${bestHub.metro.stations.length - 1} stații)`,
-          fromLabel: bestHub.stationName,
-          toLabel: targetMetro.station.name,
-          fromCoords: bestHub.stationCoords,
-          toCoords: targetMetro.station.coords,
-          durationMinutes: bestHub.metro.totalMinutes,
-          distanceMeters: Math.round(metroDistM),
-          polyline: bestHub.metro.polyline,
-          color: bestHub.metro.primaryColor || METRO_LINE_COLORS.M2,
-          metroLines: bestHub.metro.lines,
-          metroStations: bestHub.metro.stations.map((s) => s.name),
-          transfers: bestHub.metro.transfers,
-        });
+        legs.push(...buildMetroLegs(`hyb-a-metro-${ride.id}`, bestHub.metro));
 
         if (targetMetro.distanceMeters > 60) {
           legs.push(
@@ -512,12 +519,18 @@ export function findCommuteItineraries(
         const sharedKm = Number((carLeg.distanceMeters / 1000).toFixed(1));
         const walkDist = originProj.distanceMeters + bestHub.walkToMetroM + targetMetro.distanceMeters;
         const startClock = depMin - (originProj.distanceMeters > 60 ? walkingMinutes(originProj.distanceMeters) : 0);
+        const metroTransferNames = bestHub.metro.segments
+          .slice(0, -1)
+          .map((s) => s.stations[s.stations.length - 1].name)
+          .join(', ');
 
         results.push({
           id: `hybrid-car-metro-${ride.id}-${bestHub.stationId}`,
           kind: 'hybrid',
           title: `Carpool (${ride.driverName.split(' ')[0]}) + Metrou ${bestHub.metro.lines.join('/')}`,
-          subtitle: `Transfer la ${bestHub.stationName} → ${targetMetro.station.name}`,
+          subtitle: `Transfer la ${bestHub.stationName} → ${targetMetro.station.name}${
+            metroTransferNames ? ` (schimb ${bestHub.metro.lines.join('→')} la ${metroTransferNames})` : ''
+          }`,
           legs,
           totalMinutes: totalMin,
           totalWalkMinutes: walkMin,
@@ -595,22 +608,7 @@ export function findCommuteItineraries(
         }
 
         const metroDistM = polylineDistanceMeters(bestHub.metro.polyline);
-        legs.push({
-          id: `hyb-b-metro-${ride.id}`,
-          type: 'metro',
-          label: `Metrou ${bestHub.metro.lines.join(' → ')} (${bestHub.metro.stations.length - 1} stații)`,
-          fromLabel: startMetro.station.name,
-          toLabel: bestHub.stationName,
-          fromCoords: startMetro.station.coords,
-          toCoords: bestHub.stationCoords,
-          durationMinutes: bestHub.metro.totalMinutes,
-          distanceMeters: Math.round(metroDistM),
-          polyline: bestHub.metro.polyline,
-          color: bestHub.metro.primaryColor || METRO_LINE_COLORS.M2,
-          metroLines: bestHub.metro.lines,
-          metroStations: bestHub.metro.stations.map((s) => s.name),
-          transfers: bestHub.metro.transfers,
-        });
+        legs.push(...buildMetroLegs(`hyb-b-metro-${ride.id}`, bestHub.metro));
 
         if (bestHub.walkFromMetroM > 60) {
           legs.push(
@@ -657,12 +655,18 @@ export function findCommuteItineraries(
         const walkDist = startMetro.distanceMeters + bestHub.walkFromMetroM + destProj.distanceMeters;
         const pickupClock = estimateTimeAtFraction(ride, bestHub.ridePickFrac);
         const startClock = pickupClock - bestHub.metro.totalMinutes - walkingMinutes(startMetro.distanceMeters);
+        const metroTransferNames = bestHub.metro.segments
+          .slice(0, -1)
+          .map((s) => s.stations[s.stations.length - 1].name)
+          .join(', ');
 
         results.push({
           id: `hybrid-metro-car-${ride.id}-${bestHub.stationId}`,
           kind: 'hybrid',
           title: `Metrou ${bestHub.metro.lines.join('/')} + Carpool (${ride.driverName.split(' ')[0]})`,
-          subtitle: `${startMetro.station.name} → ${bestHub.stationName}, apoi cu mașina`,
+          subtitle: `${startMetro.station.name} → ${bestHub.stationName}${
+            metroTransferNames ? ` (schimb ${bestHub.metro.lines.join('→')} la ${metroTransferNames})` : ''
+          }, apoi cu mașina`,
           legs,
           totalMinutes: totalMin,
           totalWalkMinutes: walkMin,
