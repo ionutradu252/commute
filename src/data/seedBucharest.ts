@@ -328,7 +328,7 @@ export const SEED_REWARDS: RewardItem[] = [
     description: 'Valabil la stațiile partenere de alimentare sau shop.',
     category: 'fuel',
     pointsCost: 2500,
-    accentColor: '#DC2626',
+    accentColor: 'var(--rose-text)',
   },
   {
     id: 'rew-coffee',
@@ -337,7 +337,7 @@ export const SEED_REWARDS: RewardItem[] = [
     description: 'Un boost gratuit de dimineață înainte de birou sau facultate.',
     category: 'coffee',
     pointsCost: 350,
-    accentColor: '#78350F',
+    accentColor: 'var(--metro-text)',
   },
   {
     id: 'rew-carwash',
@@ -346,7 +346,7 @@ export const SEED_REWARDS: RewardItem[] = [
     description: 'Program complet exterior + ceară activă la stațiile partenere.',
     category: 'auto',
     pointsCost: 1400,
-    accentColor: '#0284C7',
+    accentColor: 'light-dark(#0369a1, #38bdf8)',
   },
   {
     id: 'rew-eco-market',
@@ -355,7 +355,7 @@ export const SEED_REWARDS: RewardItem[] = [
     description: 'Reducere instant la produsele bio și gustările zilnice.',
     category: 'shopping',
     pointsCost: 900,
-    accentColor: '#B91C1C',
+    accentColor: 'var(--eco-text)',
   },
   {
     id: 'rew-parking-3h',
@@ -364,7 +364,7 @@ export const SEED_REWARDS: RewardItem[] = [
     description: 'Cod QR pentru parcările publice partenere din oraș.',
     category: 'parking',
     pointsCost: 500,
-    accentColor: '#0D9488',
+    accentColor: 'var(--brand-text)',
   },
   {
     id: 'rew-auto-service',
@@ -373,7 +373,7 @@ export const SEED_REWARDS: RewardItem[] = [
     description: 'Aplicabil la schimbul de sezon sau revizia periodică.',
     category: 'auto',
     pointsCost: 1800,
-    accentColor: '#334155',
+    accentColor: 'var(--relay)',
   },
 ];
 

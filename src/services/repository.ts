@@ -107,7 +107,22 @@ export class LocalDemoRepository implements CommuteRepository {
       if (!parsed?.users?.length || !parsed?.rides?.length) {
         return buildInitialDemoState();
       }
-      return { ...parsed, mode: 'demo' };
+      const vouchers = (parsed.vouchers ?? []).map((voucher) =>
+        voucher.id === 'vouch-seed-1' && voucher.partnerName === '5 to go'
+          ? {
+              ...voucher,
+              rewardId: 'rew-coffee',
+              partnerName: 'Cafenea',
+              code: 'CMT-CAF-948210',
+            }
+          : voucher,
+      );
+      return {
+        ...parsed,
+        mode: 'demo',
+        rewards: structuredClone(SEED_REWARDS),
+        vouchers,
+      };
     } catch {
       return buildInitialDemoState();
     }
