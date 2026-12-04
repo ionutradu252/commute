@@ -1,79 +1,80 @@
-# 🚗 Commute
+# Commute — Intermodal Urban Carpooling Platform
 
-### OpenHack Project — Optimised Urban Carpooling
-
-**Commute** is a smart mobility app that optimizes daily commuting by connecting solo drivers with nearby passengers heading in the same direction.  
-It aims to reduce city congestion, save fuel, and make everyday travel more comfortable and efficient.
+> **OpenHack 2025 → Portfolio v2:** Originally built during OpenHack 2025 by **Ionuț Radu** and **Cezar-Adrian Coman** (Team IDCrew) and re-engineered into a production-ready, zero-cost-tier intermodal urban mobility web application (PWA).
+> The original hackathon Flutter prototype is preserved under git tag [`v1-openhack-2025`](../../releases/tag/v1-openhack-2025).
 
 ---
 
-## 🌍 Overview
+## Core Idea
 
-Every day, thousands of people drive alone in four- or five-seater cars, while others rely on overcrowded public transport.  
-**Commute bridges this gap** by linking drivers who have spare seats with passengers who share similar routes and schedules.
+Daily urban commuters drive alone with 3–4 empty seats while public transit is overcrowded. **Commute** connects solo drivers with nearby passengers heading in the same direction — **100% free for passengers and drivers** — and rewards drivers with **eco-points** redeemable for partner QR vouchers (fuel, coffee, car wash, parking).
 
-The result: fewer cars on the road, lower emissions, and a smoother, more social commute experience.
-
----
-
-## ⚙️ How It Works
-
-1. **Drivers** set their daily route, departure time, and arrival time.  
-2. **Passengers** enter their origin and destination.  
-3. **Commute’s algorithm** finds the best driver-passenger match — even if it means a slight detour for the driver.  
-4. Both parties confirm the ride and track their trip in real-time.
+Unlike classic point-to-point ride apps, **Commute v2** introduces an **Intermodal & Relay Matching Engine**:
+1. **Direct Carpool:** Matches passengers onto a driver's corridor (`pickupFraction < dropoffFraction`) within a configurable walking radius.
+2. **2-Driver Carpool Relay:** Combines two drivers along sequential corridors (e.g., *Drumul Taberei → Piața Victoriei* with Driver A, short walk ≤ 550 m, then *Piața Victoriei → Pipera* with Driver B within a synchronized transfer window).
+3. **Carpool + Metrorex Hybrid:** Uses Dijkstra shortest-path routing across the **Bucharest Metrorex M1–M5 graph** to bridge first-mile/last-mile gaps (Carpool → Metro or Metro → Carpool).
 
 ---
 
-## 💡 Features
+## Architecture
 
-- 🚘 **Driver rewards:** Earn points for every shared ride — redeemable for fuel, discounts, or other perks.  
-- 🧭 **Smart route matching:** Automatically pairs drivers and passengers based on route proximity and timing.  
-- 💬 **Seamless communication:** In-app messaging and notifications for coordination.  
-- 🧍‍♀️ **Passenger convenience:** Safer, faster, and more comfortable than public transport.  
-- 🌆 **Eco-friendly impact:** Fewer vehicles on the road means cleaner air and less congestion.
-
----
-
-## 🧩 Why Commute?
-
-Unlike BlaBlaCar or other long-distance carpooling apps, **Commute focuses on daily urban mobility.**  
-It’s designed for **in-city travel** — helping commuters get to work, school, or other daily destinations efficiently.
+```mermaid
+flowchart LR
+  UI["React 19 + TypeScript + Vite PWA\n(Leaflet / OpenStreetMap / Tailwind v4)"] --> Engine["Intermodal Matching Engine\n(Corridor Projection + Relay + Metro Dijkstra)"]
+  UI --> Repo{"Dual-Mode Repository"}
+  Repo -- "Demo Mode (Default)" --> Local["LocalDemoRepository\n(Seeded Bucharest Routes + localStorage)"]
+  Repo -- "Live Mode (Env Configured)" --> Supa["Supabase\n(PostgreSQL + PostGIS + Auth + Atomic RPCs)"]
+  UI --> AI["AI Assistant Drawer"]
+  AI -- "Live Mode" --> Edge["Supabase Edge Function\n(@google/genai + gemini-4-hydrogen)"]
+  AI -- "Demo Mode" --> LocalAI["Context-Aware Local Fallback"]
+```
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack (Zero-Cost Infrastructure)
 
-- **Frontend:** Flutter  
-- **Backend:** Firebase
-- **APIs:** Google Maps, Google Places, Geocoding, Geolocator  
-- **Auth:** Firebase Authentication (optional)  
-- **State Management:** Provider / Riverpod  
-
----
-
-## 🚀 Future Improvements
-
-- Dynamic pricing and gamified rewards  
-- Integration with public transport data  
-- Carbon footprint tracking  
-- Smart notifications for optimal departure times  
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, `qrcode.react`
+- **Maps & Routing (€0, no billing API keys):** Leaflet + `react-leaflet`, OpenStreetMap tiles with automatic light/dark CSS theming, OSRM (`router.project-osrm.org`) with resilient fallback, Photon geocoding (`photon.komoot.io`) + curated Bucharest landmarks
+- **Backend & Geospatial DB (Ready to Deploy):** Supabase PostgreSQL + PostGIS (`ST_DWithin`, `ST_LineLocatePoint`, GIST index), atomic PL/pgSQL RPCs (`accept_booking_atomic`, `complete_booking_atomic`, `redeem_reward_atomic`), Row Level Security (RLS)
+- **AI Support:** Supabase Edge Function (`supabase/functions/commute-ai/index.ts`) using `@google/genai` (`gemini-4-hydrogen` via Interactions API), rate-limiting, and user context injection
+- **Testing & CI:** Vitest unit suite + ESLint + GitHub Actions
 
 ---
 
-## 🤝 Contributing
+## Quick Start (Local Demo Mode)
 
-Contributions are welcome!  
-If you’d like to improve the matching algorithm, UI, or backend, feel free to fork the repository and submit a pull request.
+No API keys or external database required — runs immediately with realistic seeded Bucharest routes and `localStorage` persistence:
+
+```bash
+npm install
+npm run dev
+```
+
+Try the **1-Click Persona Switcher** in the **Profil** tab to switch between **Alexandru Ionescu (Passenger)**, **Mihai Popescu (Driver)**, and **Elena Marin (Driver)** and test the full booking → accept → live tracking → completion → eco-points → QR voucher flow.
+
+### Verification Commands
+
+```bash
+npm run lint
+npm test
+npm run build
+```
 
 ---
 
-## 📜 License
+## Connecting Live Supabase + Gemini (Optional)
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+1. Create a free project on [Supabase](https://supabase.com) and run [`supabase/migrations/001_init_postgis.sql`](supabase/migrations/001_init_postgis.sql) in the SQL Editor.
+2. Copy `.env.example` to `.env` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (never commit `.env`).
+3. Deploy the Gemini Edge Function:
+   ```bash
+   supabase secrets set GEMINI_API_KEY="your-key"
+   supabase functions deploy commute-ai
+   ```
 
 ---
 
-## 👥 Team
+## Team & License
 
-Built with ❤️ at **OpenHack** by a team of developers passionate about sustainable and intelligent urban mobility.
+Built by **Ionuț Radu** and **Cezar-Adrian Coman** (OpenHack 2025 — IDCrew).
+Licensed under the [MIT License](LICENSE).

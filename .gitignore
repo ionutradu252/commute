@@ -1,0 +1,31 @@
+# Dependencies & build
+node_modules/
+dist/
+dist-ssr/
+coverage/
+*.local
+*.tsbuildinfo
+
+# Environment & secrets (NEVER commit)
+.env
+.env.*
+!.env.example
+
+# User data, runtime inputs & local DBs
+data/
+uploads/
+local/
+*.db
+*.sqlite
+*.sqlite3
+
+# Supabase local state
+.supabase/
+
+# Logs & OS files
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

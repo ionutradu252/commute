@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        document.querySelector('meta[name="color-scheme"]').content =
+          localStorage.getItem('color-scheme') ?? 'light dark';
+      } catch {}
+    </script>
+    <meta
+      name="description"
+      content="Commute — Intermodal urban carpooling in Bucharest with 2-driver relay, Metrorex hybrid routing, eco-rewards, and AI support."
+    />
+    <meta name="theme-color" content="#0D9488" />
+    <link rel="icon" type="image/svg+xml" href="/commute-icon.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Commute — Intermodal Urban Carpooling</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

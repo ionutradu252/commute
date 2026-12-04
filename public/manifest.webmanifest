@@ -1,0 +1,17 @@
+{
+  "name": "Commute — Intermodal Carpooling",
+  "short_name": "Commute",
+  "description": "Smart daily urban carpooling with 2-driver relay, Metrorex hybrid matching, eco-impact analytics, and partner rewards.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0F172A",
+  "theme_color": "#0D9488",
+  "icons": [
+    {
+      "src": "/commute-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
