@@ -1,6 +1,6 @@
 import type { LatLng, PlaceOption } from '../types/commute';
 import { BUCHAREST_LANDMARKS } from '../data/seedBucharest';
-import { haversineMeters, polylineDistanceMeters } from './geo';
+import { bearingDegrees, haversineMeters, polylineDistanceMeters } from './geo';
 
 const routeCache = new Map<string, { coords: LatLng[]; durationMinutes: number; distanceKm: number }>();
 const waypointRouteCache = new Map<string, { coords: LatLng[]; durationMinutes: number; distanceKm: number }>();
@@ -11,6 +11,45 @@ export interface RoadRouteResult {
   durationMinutes: number;
   distanceKm: number;
   fromFallback: boolean;
+}
+
+async function fetchOsrmAttempt(
+  url: string,
+): Promise<{ coords: LatLng[]; durationMinutes: number; distanceKm: number } | null> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
+  if (!response.ok) return null;
+
+  const data = await response.json();
+  const route = data?.routes?.[0];
+  if (!route?.geometry?.coordinates?.length) return null;
+
+  const coords: LatLng[] = route.geometry.coordinates.map(([lng, lat]: [number, number]) => ({
+    lat,
+    lng,
+  }));
+  const durationMinutes = Math.max(4, Math.round((route.duration ?? 900) / 60));
+  const distanceKm = Number(((route.distance ?? 5000) / 1000).toFixed(1));
+  return { coords, durationMinutes, distanceKm };
+}
+
+async function requestOsrmDirect(
+  start: LatLng,
+  end: LatLng,
+): Promise<{ coords: LatLng[]; durationMinutes: number; distanceKm: number }> {
+  const heading = Math.round(bearingDegrees(start, end)) % 360;
+  const baseUrl =
+    `https://router.project-osrm.org/route/v1/driving/` +
+    `${start.lng},${start.lat};${end.lng},${end.lat}` +
+    `?overview=full&geometries=geojson&continue_straight=true`;
+
+  const directionalUrl = `${baseUrl}&bearings=${heading},90;${heading},90&radiuses=150;150`;
+  const directionalResult = await fetchOsrmAttempt(directionalUrl).catch(() => null);
+  if (directionalResult) return directionalResult;
+
+  const fallbackResult = await fetchOsrmAttempt(baseUrl);
+  if (fallbackResult) return fallbackResult;
+
+  throw new Error('Empty OSRM geometry');
 }
 
 /**
@@ -25,30 +64,7 @@ export async function fetchRoadRoute(origin: LatLng, destination: LatLng): Promi
   }
 
   try {
-    const url =
-      `https://router.project-osrm.org/route/v1/driving/` +
-      `${origin.lng},${origin.lat};${destination.lng},${destination.lat}` +
-      `?overview=full&geometries=geojson&continue_straight=true`;
-
-    const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
-    if (!response.ok) {
-      throw new Error(`OSRM HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-    const route = data?.routes?.[0];
-    if (!route?.geometry?.coordinates?.length) {
-      throw new Error('Empty OSRM geometry');
-    }
-
-    const coords: LatLng[] = route.geometry.coordinates.map(([lng, lat]: [number, number]) => ({
-      lat,
-      lng,
-    }));
-    const durationMinutes = Math.max(4, Math.round((route.duration ?? 900) / 60));
-    const distanceKm = Number(((route.distance ?? 5000) / 1000).toFixed(1));
-
-    const result = { coords, durationMinutes, distanceKm };
+    const result = await requestOsrmDirect(origin, destination);
     routeCache.set(key, result);
     return { ...result, fromFallback: false };
   } catch {
@@ -71,7 +87,7 @@ export async function fetchRoadRoute(origin: LatLng, destination: LatLng): Promi
 
 /**
  * Fetches a direct road-snapped route between the polyline endpoints via OSRM
- * (avoiding artificial U-turns caused by manual intermediate waypoints),
+ * (avoiding artificial U-turns caused by divided carriageways or intermediate waypoints),
  * deduplicating in-flight requests and falling back cleanly to the input polyline.
  */
 export async function fetchRoadRouteViaWaypoints(waypoints: LatLng[]): Promise<RoadRouteResult> {
@@ -101,30 +117,7 @@ export async function fetchRoadRouteViaWaypoints(waypoints: LatLng[]): Promise<R
 
   const request = (async (): Promise<RoadRouteResult> => {
     try {
-      const url =
-        `https://router.project-osrm.org/route/v1/driving/` +
-        `${start.lng},${start.lat};${end.lng},${end.lat}` +
-        `?overview=full&geometries=geojson&continue_straight=true`;
-
-      const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
-      if (!response.ok) {
-        throw new Error(`OSRM HTTP ${response.status}`);
-      }
-
-      const data = await response.json();
-      const route = data?.routes?.[0];
-      if (!route?.geometry?.coordinates?.length) {
-        throw new Error('Empty OSRM geometry');
-      }
-
-      const coords: LatLng[] = route.geometry.coordinates.map(([lng, lat]: [number, number]) => ({
-        lat,
-        lng,
-      }));
-      const durationMinutes = Math.max(4, Math.round((route.duration ?? 900) / 60));
-      const distanceKm = Number(((route.distance ?? 5000) / 1000).toFixed(1));
-
-      const result = { coords, durationMinutes, distanceKm };
+      const result = await requestOsrmDirect(start, end);
       waypointRouteCache.set(key, result);
       return { ...result, fromFallback: false };
     } catch {
