@@ -11,10 +11,10 @@ coverage/
 .env.*
 !.env.example
 
-# User data, runtime inputs & local DBs
-data/
-uploads/
-local/
+# User data, runtime inputs & local DBs (root-anchored so src/data/ is tracked)
+/data/
+/uploads/
+/local/
 *.db
 *.sqlite
 *.sqlite3
