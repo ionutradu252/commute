@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Car,
   MessageSquare,
@@ -9,7 +9,7 @@ import {
 import type { Booking, LatLng, Ride } from '../types/commute';
 import type { AppStateSnapshot, CreateRideInput } from '../services/repository';
 import { BUCHAREST_LANDMARKS } from '../data/seedBucharest';
-import { calculateDriverPoints, parseTimeToMinutes } from '../engine/geo';
+import { calculateDriverPoints, formatMinutesToTime, parseTimeToMinutes } from '../engine/geo';
 import { fetchRoadRoute } from '../engine/routingService';
 import { CommuteMap } from '../components/CommuteMap';
 import { PlaceAutocomplete } from '../components/PlaceAutocomplete';
@@ -55,16 +55,50 @@ export function DriverView({
 
   const [previewCoords, setPreviewCoords] = useState<LatLng[]>([]);
   const [previewStats, setPreviewStats] = useState<{ km: number; min: number } | null>(null);
+  const [routeLoading, setRouteLoading] = useState(true);
+  const [inspectedRideId, setInspectedRideId] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+
+  const departureTimeRef = useRef(departureTime);
+  useEffect(() => {
+    departureTimeRef.current = departureTime;
+  }, [departureTime]);
 
   const myRides = appState.rides.filter(
     (r) => r.driverId === appState.currentUserId && r.status === 'active',
   );
+  const inspectedRide = inspectedRideId
+    ? myRides.find((r) => r.id === inspectedRideId) ?? null
+    : null;
   const incomingBookings = appState.bookings.filter(
     (b) => b.driverId === appState.currentUserId,
   );
   const pendingCount = incomingBookings.filter((b) => b.status === 'pending').length;
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setRouteLoading(true);
+      fetchRoadRoute(originCoords, destCoords)
+        .then((road) => {
+          if (cancelled) return;
+          setPreviewCoords(road.coords);
+          setPreviewStats({ km: road.distanceKm, min: road.durationMinutes });
+          setArrivalTime(
+            formatMinutesToTime(parseTimeToMinutes(departureTimeRef.current) + road.durationMinutes),
+          );
+        })
+        .finally(() => {
+          if (!cancelled) setRouteLoading(false);
+        });
+    }, 180);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [originCoords.lat, originCoords.lng, destCoords.lat, destCoords.lng, originCoords, destCoords]);
 
   const toggleDay = (dayIndex: number) => {
     setDaysOfWeek((prev) =>
@@ -74,9 +108,18 @@ export function DriverView({
 
   const handlePreviewRoute = async () => {
     setFormError(null);
-    const road = await fetchRoadRoute(originCoords, destCoords);
-    setPreviewCoords(road.coords);
-    setPreviewStats({ km: road.distanceKm, min: road.durationMinutes });
+    setInspectedRideId(null);
+    setRouteLoading(true);
+    try {
+      const road = await fetchRoadRoute(originCoords, destCoords);
+      setPreviewCoords(road.coords);
+      setPreviewStats({ km: road.distanceKm, min: road.durationMinutes });
+      setArrivalTime(
+        formatMinutesToTime(parseTimeToMinutes(departureTime) + road.durationMinutes),
+      );
+    } finally {
+      setRouteLoading(false);
+    }
   };
 
   const handlePublish = async (e: React.FormEvent) => {
@@ -116,6 +159,7 @@ export function DriverView({
       });
       setPreviewCoords(road.coords);
       setPreviewStats({ km: road.distanceKm, min: road.durationMinutes });
+      setInspectedRideId(null);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Eroare la publicare.');
     } finally {
@@ -123,34 +167,35 @@ export function DriverView({
     }
   };
 
-  const previewRideAsList: Ride[] =
-    previewCoords.length >= 2
-      ? [
-          {
-            id: 'preview-driver-route',
-            driverId: appState.currentUserId,
-            driverName: 'Ruta ta nouă',
-            driverAvatarUrl: '',
-            driverRating: 5,
-            driverReviewsCount: 0,
-            carModel: '',
-            licensePlate: '',
-            driverBio: '',
-            originLabel: originText,
-            originCoords,
-            destinationLabel: destText,
-            destinationCoords: destCoords,
-            routeCoords: previewCoords,
-            departureTime,
-            arrivalTime,
-            daysOfWeek,
-            totalSeats,
-            availableSeats: totalSeats,
-            status: 'active',
-            createdAt: '',
-          },
-        ]
-      : myRides;
+  const formPreviewRide: Ride = {
+    id: 'preview-driver-route',
+    driverId: appState.currentUserId,
+    driverName: 'Ruta ta nouă',
+    driverAvatarUrl: '',
+    driverRating: 5,
+    driverReviewsCount: 0,
+    carModel: '',
+    licensePlate: '',
+    driverBio: '',
+    originLabel: originText,
+    originCoords,
+    destinationLabel: destText,
+    destinationCoords: destCoords,
+    routeCoords: previewCoords.length >= 2 ? previewCoords : [originCoords, destCoords],
+    departureTime,
+    arrivalTime,
+    daysOfWeek,
+    totalSeats,
+    availableSeats: totalSeats,
+    status: 'active',
+    createdAt: '',
+  };
+
+  const mapPreviewRides: Ride[] = inspectedRide ? [inspectedRide] : [formPreviewRide];
+  const mapOrigin = inspectedRide ? inspectedRide.originCoords : originCoords;
+  const mapDestination = inspectedRide ? inspectedRide.destinationCoords : destCoords;
+  const mapOriginLabel = inspectedRide ? inspectedRide.originLabel : originText;
+  const mapDestinationLabel = inspectedRide ? inspectedRide.destinationLabel : destText;
 
   return (
     <div className="flex flex-col gap-6">
@@ -192,6 +237,7 @@ export function DriverView({
                   setOriginText(place.label);
                   setOriginCoords(place.coords);
                   setPreviewCoords([]);
+                  setInspectedRideId(null);
                 }}
                 accentColor="teal"
               />
@@ -205,6 +251,7 @@ export function DriverView({
                   setDestText(place.label);
                   setDestCoords(place.coords);
                   setPreviewCoords([]);
+                  setInspectedRideId(null);
                 }}
                 accentColor="indigo"
               />
@@ -222,7 +269,15 @@ export function DriverView({
                     type="time"
                     required
                     value={departureTime}
-                    onChange={(e) => setDepartureTime(e.target.value)}
+                    onChange={(e) => {
+                      const nextDep = e.target.value;
+                      setDepartureTime(nextDep);
+                      if (previewStats?.min) {
+                        setArrivalTime(
+                          formatMinutesToTime(parseTimeToMinutes(nextDep) + previewStats.min),
+                        );
+                      }
+                    }}
                     className="w-full rounded-[12px] border border-[var(--border)] bg-[var(--card)] px-3 py-2 font-mono-tabular text-sm text-[var(--ink)] focus:border-[var(--relay)] focus:outline-none"
                   />
                 </div>
@@ -331,30 +386,45 @@ export function DriverView({
               </p>
             ) : (
               <div className="flex flex-col gap-2.5">
-                {myRides.map((ride) => (
-                  <div
-                    key={ride.id}
-                    className="flex items-center justify-between gap-2 rounded-[14px] bg-[var(--subtle)] p-3"
-                  >
-                    <div className="min-w-0">
-                      <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
-                        {ride.originLabel.split('(')[0].trim()} →{' '}
-                        {ride.destinationLabel.split('(')[0].trim()}
-                      </p>
-                      <p className="font-mono-tabular text-[11px] text-[var(--muted)]">
-                        {ride.departureTime} · {ride.availableSeats}/{ride.totalSeats} locuri
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onCancelRide(ride.id)}
-                      aria-label="Anulează cursa"
-                      className="rounded-lg p-2 text-[var(--rose-text)] transition hover:bg-[var(--rose-soft)]"
+                {myRides.map((ride) => {
+                  const isInspected = inspectedRide?.id === ride.id;
+                  return (
+                    <div
+                      key={ride.id}
+                      onClick={() => setInspectedRideId(isInspected ? null : ride.id)}
+                      className={`flex cursor-pointer items-center justify-between gap-2 rounded-[14px] p-3 transition ${
+                        isInspected
+                          ? 'border border-[var(--brand)] bg-[var(--brand-soft)]/40'
+                          : 'border border-transparent bg-[var(--subtle)] hover:border-[var(--border)]'
+                      }`}
                     >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
+                      <div className="min-w-0">
+                        <p className="truncate text-[13px] font-semibold text-[var(--ink)]">
+                          {ride.originLabel.split('(')[0].trim()} →{' '}
+                          {ride.destinationLabel.split('(')[0].trim()}
+                        </p>
+                        <p className="font-mono-tabular text-[11px] text-[var(--muted)]">
+                          {ride.departureTime} · {ride.availableSeats}/{ride.totalSeats} locuri
+                          {isInspected ? ' · Pe hartă' : ''}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (inspectedRideId === ride.id) {
+                            setInspectedRideId(null);
+                          }
+                          onCancelRide(ride.id);
+                        }}
+                        aria-label="Anulează cursa"
+                        className="rounded-lg p-2 text-[var(--rose-text)] transition hover:bg-[var(--rose-soft)]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </section>
@@ -363,16 +433,39 @@ export function DriverView({
         {/* Right Column: Map + Passenger Requests */}
         <div className="flex flex-col gap-4 lg:col-span-8">
           <CommuteMap
-            previewRides={previewRideAsList}
-            origin={originCoords}
-            destination={destCoords}
+            previewRides={mapPreviewRides}
+            origin={mapOrigin}
+            destination={mapDestination}
+            originLabel={mapOriginLabel}
+            destinationLabel={mapDestinationLabel}
             isDarkTheme={isDarkTheme}
             heightClass="h-[320px] lg:h-[380px]"
             showLegend={false}
             floatingTopLeft={
-              <div className="rounded-full border border-[var(--border)] bg-[var(--card)]/95 px-3.5 py-1.5 font-mono-tabular text-[11px] font-semibold tracking-wide text-[var(--ink)] shadow-sm backdrop-blur">
-                TRASEUL TĂU · {previewStats ? `${previewStats.min} MIN · ${previewStats.km} KM` : 'BUCUREȘTI'}
-              </div>
+              inspectedRide ? (
+                <div className="pointer-events-auto flex flex-wrap items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)]/95 px-3.5 py-1.5 text-[11px] font-semibold text-[var(--ink)] shadow-sm backdrop-blur">
+                  <span className="font-mono-tabular tracking-wide">
+                    CURSĂ ACTIVĂ · {inspectedRide.originLabel.split('(')[0].trim()} →{' '}
+                    {inspectedRide.destinationLabel.split('(')[0].trim()}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setInspectedRideId(null)}
+                    className="rounded-full bg-[var(--brand-soft)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--brand-text)] transition hover:bg-[var(--action)] hover:text-white"
+                  >
+                    Înapoi la cursă nouă
+                  </button>
+                </div>
+              ) : (
+                <div className="rounded-full border border-[var(--border)] bg-[var(--card)]/95 px-3.5 py-1.5 font-mono-tabular text-[11px] font-semibold tracking-wide text-[var(--ink)] shadow-sm backdrop-blur">
+                  TRASEUL TĂU ·{' '}
+                  {routeLoading
+                    ? 'Se calculează ruta...'
+                    : previewStats
+                      ? `${previewStats.min} MIN · ${previewStats.km} KM`
+                      : 'BUCUREȘTI'}
+                </div>
+              )
             }
           />
 

@@ -117,9 +117,18 @@ export class LocalDemoRepository implements CommuteRepository {
             }
           : voucher,
       );
+      const andreiSeed = SEED_RIDES.find((r) => r.id === 'ride-andrei-drtaberei-victoriei');
+      const rides = parsed.rides.map((ride) =>
+        ride.id === 'ride-andrei-drtaberei-victoriei' &&
+        ride.routeCoords.length === 7 &&
+        andreiSeed
+          ? { ...ride, routeCoords: structuredClone(andreiSeed.routeCoords) }
+          : ride,
+      );
       return {
         ...parsed,
         mode: 'demo',
+        rides,
         rewards: structuredClone(SEED_REWARDS),
         vouchers,
       };

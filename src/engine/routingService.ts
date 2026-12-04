@@ -1,8 +1,10 @@
 import type { LatLng, PlaceOption } from '../types/commute';
 import { BUCHAREST_LANDMARKS } from '../data/seedBucharest';
-import { haversineMeters } from './geo';
+import { haversineMeters, polylineDistanceMeters } from './geo';
 
 const routeCache = new Map<string, { coords: LatLng[]; durationMinutes: number; distanceKm: number }>();
+const waypointRouteCache = new Map<string, { coords: LatLng[]; durationMinutes: number; distanceKm: number }>();
+const inFlightWaypointRequests = new Map<string, Promise<RoadRouteResult>>();
 
 export interface RoadRouteResult {
   coords: LatLng[];
@@ -65,6 +67,98 @@ export async function fetchRoadRoute(origin: LatLng, destination: LatLng): Promi
     }
     return { coords, durationMinutes, distanceKm, fromFallback: true };
   }
+}
+
+function sampleWaypoints(waypoints: LatLng[], maxCount: number): LatLng[] {
+  const deduped: LatLng[] = [];
+  for (const pt of waypoints) {
+    if (deduped.length === 0 || haversineMeters(deduped[deduped.length - 1], pt) >= 15) {
+      deduped.push(pt);
+    }
+  }
+  if (deduped.length < 2 && waypoints.length >= 2) {
+    return [waypoints[0], waypoints[waypoints.length - 1]];
+  }
+  if (deduped.length <= maxCount) {
+    return deduped;
+  }
+  const sampled: LatLng[] = [deduped[0]];
+  const innerSlots = maxCount - 2;
+  for (let i = 1; i <= innerSlots; i++) {
+    const idx = Math.round((i / (innerSlots + 1)) * (deduped.length - 1));
+    sampled.push(deduped[idx]);
+  }
+  sampled.push(deduped[deduped.length - 1]);
+  return sampled;
+}
+
+/**
+ * Fetches a road-snapped route passing through intermediate waypoints via OSRM,
+ * deduplicating in-flight requests and gracefully falling back to the input polyline.
+ */
+export async function fetchRoadRouteViaWaypoints(waypoints: LatLng[]): Promise<RoadRouteResult> {
+  if (waypoints.length < 2) {
+    return { coords: waypoints, durationMinutes: 0, distanceKm: 0, fromFallback: true };
+  }
+
+  if (waypoints.length >= 25) {
+    const distanceKm = Number((polylineDistanceMeters(waypoints) / 1000).toFixed(1));
+    const durationMinutes = Math.max(4, Math.round((distanceKm / 26) * 60));
+    return { coords: waypoints, durationMinutes, distanceKm, fromFallback: false };
+  }
+
+  const normalized = sampleWaypoints(waypoints, 10);
+  const key = normalized.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(';');
+
+  const cached = waypointRouteCache.get(key);
+  if (cached) {
+    return { ...cached, fromFallback: false };
+  }
+
+  const existingRequest = inFlightWaypointRequests.get(key);
+  if (existingRequest) {
+    return existingRequest;
+  }
+
+  const request = (async (): Promise<RoadRouteResult> => {
+    try {
+      const coordStr = normalized.map((p) => `${p.lng},${p.lat}`).join(';');
+      const url =
+        `https://router.project-osrm.org/route/v1/driving/${coordStr}` +
+        `?overview=full&geometries=geojson`;
+
+      const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
+      if (!response.ok) {
+        throw new Error(`OSRM HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      const route = data?.routes?.[0];
+      if (!route?.geometry?.coordinates?.length) {
+        throw new Error('Empty OSRM geometry');
+      }
+
+      const coords: LatLng[] = route.geometry.coordinates.map(([lng, lat]: [number, number]) => ({
+        lat,
+        lng,
+      }));
+      const durationMinutes = Math.max(4, Math.round((route.duration ?? 900) / 60));
+      const distanceKm = Number(((route.distance ?? 5000) / 1000).toFixed(1));
+
+      const result = { coords, durationMinutes, distanceKm };
+      waypointRouteCache.set(key, result);
+      return { ...result, fromFallback: false };
+    } catch {
+      const distanceKm = Number((polylineDistanceMeters(waypoints) / 1000).toFixed(1));
+      const durationMinutes = Math.max(4, Math.round((distanceKm / 26) * 60));
+      return { coords: waypoints, durationMinutes, distanceKm, fromFallback: true };
+    } finally {
+      inFlightWaypointRequests.delete(key);
+    }
+  })();
+
+  inFlightWaypointRequests.set(key, request);
+  return request;
 }
 
 /**

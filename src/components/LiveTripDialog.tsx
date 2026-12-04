@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, Circle, ShieldCheck } from 'lucide-react';
-import type { Booking, CommuteItinerary } from '../types/commute';
+import type { Booking, CommuteItinerary, LatLng } from '../types/commute';
 import { interpolateAlongPolyline } from '../engine/geo';
+import { fetchRoadRouteViaWaypoints } from '../engine/routingService';
 import { CommuteMap } from './CommuteMap';
 import { NativeDialog } from './NativeDialog';
 
@@ -25,6 +26,32 @@ export function LiveTripDialog({
   const [running, setRunning] = useState(true);
   const [completing, setCompleting] = useState(false);
   const [safetyCopied, setSafetyCopied] = useState(false);
+  const [snappedRoute, setSnappedRoute] = useState<{ bookingId: string; coords: LatLng[] } | null>(
+    null,
+  );
+
+  const bookingId = booking?.id ?? null;
+  const bookingSliceCoords = booking?.routeSliceCoords ?? null;
+
+  useEffect(() => {
+    if (!open || !bookingId || !bookingSliceCoords || bookingSliceCoords.length >= 25) return;
+    let cancelled = false;
+    fetchRoadRouteViaWaypoints(bookingSliceCoords).then((res) => {
+      if (cancelled || res.coords.length < 2) return;
+      setSnappedRoute({ bookingId, coords: res.coords });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, bookingId, bookingSliceCoords]);
+
+  const effectiveCoords = useMemo(() => {
+    if (!booking) return [];
+    if (snappedRoute && snappedRoute.bookingId === booking.id) {
+      return snappedRoute.coords;
+    }
+    return booking.routeSliceCoords;
+  }, [booking, snappedRoute]);
 
   const handleClose = () => {
     setProgress(0);
@@ -64,7 +91,7 @@ export function LiveTripDialog({
           toCoords: booking.dropoffCoords,
           durationMinutes: booking.estimatedMinutes,
           distanceMeters: Math.round(booking.sharedKm * 1000),
-          polyline: booking.routeSliceCoords,
+          polyline: effectiveCoords,
           color: '#087f75',
         },
       ],
@@ -79,12 +106,12 @@ export function LiveTripDialog({
       departureTime: booking.scheduledDeparture,
       arrivalTime: booking.scheduledDeparture,
     };
-  }, [booking]);
+  }, [booking, effectiveCoords]);
 
   const carPosition = useMemo(() => {
-    if (!booking || booking.routeSliceCoords.length < 2) return null;
-    return interpolateAlongPolyline(booking.routeSliceCoords, progress);
-  }, [booking, progress]);
+    if (!booking || effectiveCoords.length < 2) return null;
+    return interpolateAlongPolyline(effectiveCoords, progress);
+  }, [booking, effectiveCoords, progress]);
 
   if (!booking) return null;
 
@@ -114,6 +141,8 @@ export function LiveTripDialog({
           itinerary={previewItinerary}
           origin={booking.pickupCoords}
           destination={booking.dropoffCoords}
+          originLabel={booking.pickupLabel}
+          destinationLabel={booking.dropoffLabel}
           liveCarPosition={carPosition}
           isDarkTheme={isDarkTheme}
           heightClass="h-60"

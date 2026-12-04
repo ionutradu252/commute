@@ -215,7 +215,6 @@ export const SEED_RIDES: Ride[] = [
       { lat: 44.4237, lng: 26.0345 }, // Parc Drumul Taberei
       { lat: 44.4270, lng: 26.0468 }, // Favorit
       { lat: 44.4316, lng: 26.0641 }, // Academia Militara
-      { lat: 44.4351, lng: 26.0757 }, // Eroilor
       { lat: 44.4426, lng: 26.0605 }, // Grozavesti
       { lat: 44.4472, lng: 26.0746 }, // Gara de Nord
       { lat: 44.4521, lng: 26.0861 }, // Piata Victoriei

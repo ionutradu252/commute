@@ -139,9 +139,88 @@ textarea:user-valid {
 
 .leaflet-container {
   font-family: inherit;
+  background-color: var(--canvas);
   z-index: 1;
 }
 
+.commute-map-light .leaflet-tile-pane {
+  filter: saturate(0.55) contrast(0.95) brightness(1.03);
+}
+
 .commute-map-dark .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(90%);
+  filter: invert(100%) hue-rotate(190deg) saturate(0.28) brightness(86%) contrast(102%);
+}
+
+.leaflet-control-zoom {
+  border: 1px solid var(--border) !important;
+  border-radius: 12px !important;
+  overflow: hidden;
+  box-shadow: 0 6px 20px rgb(11 17 32 / 0.16) !important;
+}
+
+.leaflet-control-zoom a {
+  background-color: var(--card) !important;
+  color: var(--ink) !important;
+  border-color: var(--border) !important;
+  width: 34px !important;
+  height: 34px !important;
+  line-height: 32px !important;
+  font-weight: 600;
+  transition: background-color 150ms ease;
+}
+
+.leaflet-control-zoom a:hover {
+  background-color: var(--subtle) !important;
+}
+
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--card) 84%, transparent) !important;
+  color: var(--muted) !important;
+  font-size: 10px !important;
+  border-top-left-radius: 8px;
+  padding: 2px 6px !important;
+  backdrop-filter: blur(6px);
+}
+
+.leaflet-control-attribution a {
+  color: var(--muted) !important;
+}
+
+.leaflet-attribution-flag {
+  display: none !important;
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background-color: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 32px rgb(11 17 32 / 0.25);
+}
+
+.leaflet-tooltip {
+  background-color: var(--card) !important;
+  color: var(--ink) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  font-weight: 600;
+  box-shadow: 0 6px 18px rgb(11 17 32 / 0.18) !important;
+}
+
+.leaflet-tooltip-top::before {
+  border-top-color: var(--card) !important;
+}
+
+.leaflet-tooltip-bottom::before {
+  border-bottom-color: var(--card) !important;
+}
+
+.leaflet-tooltip-left::before {
+  border-left-color: var(--card) !important;
+}
+
+.leaflet-tooltip-right::before {
+  border-right-color: var(--card) !important;
 }

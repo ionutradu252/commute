@@ -666,10 +666,13 @@ export function PassengerView({
             previewRides={appState.rides.filter((r) => r.status === 'active')}
             origin={originCoords}
             destination={destCoords}
+            originLabel={originText}
+            destinationLabel={destText}
+            fitPaddingBottom={selectedItinerary ? 175 : 48}
             isDarkTheme={isDarkTheme}
             heightClass="h-full"
             borderless
-            legendOffsetClass={selectedItinerary ? 'bottom-36 left-4' : 'bottom-4 left-4'}
+            legendOffsetClass={selectedItinerary ? 'bottom-40 left-4' : 'bottom-4 left-4'}
             floatingTopLeft={
               <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)]/95 px-3.5 py-1.5 text-[12px] shadow-sm backdrop-blur">
                 <span className="font-semibold text-[var(--ink)]">București</span>
@@ -716,6 +719,8 @@ export function PassengerView({
               previewRides={appState.rides.filter((r) => r.status === 'active')}
               origin={originCoords}
               destination={destCoords}
+              originLabel={originText}
+              destinationLabel={destText}
               isDarkTheme={isDarkTheme}
               heightClass="h-[270px]"
               borderless
