@@ -1,6 +1,6 @@
 # Commute — Intermodal Urban Carpooling Platform
 
-> **OpenHack 2025 → Portfolio v2:** Originally built during OpenHack 2025 by **Ionuț Radu** and **Cezar-Adrian Coman** (Team IDCrew) and re-engineered into a production-ready, zero-cost-tier intermodal urban mobility web application (PWA).
+> **OpenHack 2025 → Portfolio v2:** Originally built during OpenHack 2025 by **Ionuț Radu** and **Cezar Coman** (Team IDCrew) and re-engineered into a production-ready, zero-cost-tier intermodal urban mobility web application (PWA).
 > The original hackathon Flutter prototype is preserved under git tag [`v1-openhack-2025`](../../releases/tag/v1-openhack-2025).
 
 ---
@@ -76,5 +76,5 @@ npm run build
 
 ## Team & License
 
-Built by **Ionuț Radu** and **Cezar-Adrian Coman** (OpenHack 2025 — IDCrew).
+Built by **Ionuț Radu** and **Cezar Coman** (OpenHack 2025 — IDCrew).
 Licensed under the [MIT License](LICENSE).

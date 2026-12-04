@@ -202,7 +202,7 @@ export function ProfileView({
           <section className="surface-card rounded-[20px] p-5">
             <h3 className="text-[15px] font-semibold text-[var(--ink)]">Despre Commute v2</h3>
             <p className="mt-1.5 text-[12px] leading-relaxed text-[var(--muted)]">
-              Inițiat la OpenHack 2025 de echipa IDCrew: Ionuț Radu & Cezar-Adrian Coman.
+              Inițiat la OpenHack 2025 de echipa IDCrew: Ionuț Radu & Cezar Coman.
               Carpooling gratuit, Relay cu 2 șoferi, Metrorex M1–M5 și recompense QR.
             </p>
           </section>
