@@ -28,7 +28,7 @@ export async function fetchRoadRoute(origin: LatLng, destination: LatLng): Promi
     const url =
       `https://router.project-osrm.org/route/v1/driving/` +
       `${origin.lng},${origin.lat};${destination.lng},${destination.lat}` +
-      `?overview=full&geometries=geojson`;
+      `?overview=full&geometries=geojson&continue_straight=true`;
 
     const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
     if (!response.ok) {
@@ -69,32 +69,10 @@ export async function fetchRoadRoute(origin: LatLng, destination: LatLng): Promi
   }
 }
 
-function sampleWaypoints(waypoints: LatLng[], maxCount: number): LatLng[] {
-  const deduped: LatLng[] = [];
-  for (const pt of waypoints) {
-    if (deduped.length === 0 || haversineMeters(deduped[deduped.length - 1], pt) >= 15) {
-      deduped.push(pt);
-    }
-  }
-  if (deduped.length < 2 && waypoints.length >= 2) {
-    return [waypoints[0], waypoints[waypoints.length - 1]];
-  }
-  if (deduped.length <= maxCount) {
-    return deduped;
-  }
-  const sampled: LatLng[] = [deduped[0]];
-  const innerSlots = maxCount - 2;
-  for (let i = 1; i <= innerSlots; i++) {
-    const idx = Math.round((i / (innerSlots + 1)) * (deduped.length - 1));
-    sampled.push(deduped[idx]);
-  }
-  sampled.push(deduped[deduped.length - 1]);
-  return sampled;
-}
-
 /**
- * Fetches a road-snapped route passing through intermediate waypoints via OSRM,
- * deduplicating in-flight requests and gracefully falling back to the input polyline.
+ * Fetches a direct road-snapped route between the polyline endpoints via OSRM
+ * (avoiding artificial U-turns caused by manual intermediate waypoints),
+ * deduplicating in-flight requests and falling back cleanly to the input polyline.
  */
 export async function fetchRoadRouteViaWaypoints(waypoints: LatLng[]): Promise<RoadRouteResult> {
   if (waypoints.length < 2) {
@@ -107,8 +85,9 @@ export async function fetchRoadRouteViaWaypoints(waypoints: LatLng[]): Promise<R
     return { coords: waypoints, durationMinutes, distanceKm, fromFallback: false };
   }
 
-  const normalized = sampleWaypoints(waypoints, 10);
-  const key = normalized.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(';');
+  const start = waypoints[0];
+  const end = waypoints[waypoints.length - 1];
+  const key = `${start.lat.toFixed(4)},${start.lng.toFixed(4)}->${end.lat.toFixed(4)},${end.lng.toFixed(4)}`;
 
   const cached = waypointRouteCache.get(key);
   if (cached) {
@@ -122,10 +101,10 @@ export async function fetchRoadRouteViaWaypoints(waypoints: LatLng[]): Promise<R
 
   const request = (async (): Promise<RoadRouteResult> => {
     try {
-      const coordStr = normalized.map((p) => `${p.lng},${p.lat}`).join(';');
       const url =
-        `https://router.project-osrm.org/route/v1/driving/${coordStr}` +
-        `?overview=full&geometries=geojson`;
+        `https://router.project-osrm.org/route/v1/driving/` +
+        `${start.lng},${start.lat};${end.lng},${end.lat}` +
+        `?overview=full&geometries=geojson&continue_straight=true`;
 
       const response = await fetch(url, { signal: AbortSignal.timeout(4500) });
       if (!response.ok) {
