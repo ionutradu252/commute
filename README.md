@@ -1,5 +1,7 @@
 # Commute — Intermodal Urban Carpooling Platform
 
+**[Live Demo (GitHub Pages) →](https://ionutradu252.github.io/commute/)** · *Runs immediately in Demo Mode (zero backend or API keys required)*
+
 > **OpenHack 2025 → Portfolio v2:** Originally built during OpenHack 2025 by **Ionuț Radu** and **Cezar Coman** (Team IDCrew) and re-engineered into a production-ready, zero-cost-tier intermodal urban mobility web application (PWA).
 > The original hackathon Flutter prototype is preserved under git tag [`v1-openhack-2025`](../../releases/tag/v1-openhack-2025).
 
@@ -34,10 +36,10 @@ flowchart LR
 ## Tech Stack (Zero-Cost Infrastructure)
 
 - **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons, `qrcode.react`
-- **Maps & Routing (€0, no billing API keys):** Leaflet + `react-leaflet`, OpenStreetMap tiles with automatic light/dark CSS theming, OSRM (`router.project-osrm.org`) with resilient fallback, Photon geocoding (`photon.komoot.io`) + curated Bucharest landmarks
+- **Maps & Routing (€0, no billing API keys):** Leaflet + `react-leaflet`, OpenStreetMap tiles with automatic light/dark CSS theming, directional FOSSGIS Valhalla (`valhalla1.openstreetmap.de`) road routing with OSRM (`router.project-osrm.org`) & geometric fallback, per-line Bucharest Metrorex `M1–M5` transfers, Photon geocoding (`photon.komoot.io`) + curated Bucharest landmarks
 - **Backend & Geospatial DB (Ready to Deploy):** Supabase PostgreSQL + PostGIS (`ST_DWithin`, `ST_LineLocatePoint`, GIST index), atomic PL/pgSQL RPCs (`accept_booking_atomic`, `complete_booking_atomic`, `redeem_reward_atomic`), Row Level Security (RLS)
 - **AI Support:** Supabase Edge Function (`supabase/functions/commute-ai/index.ts`) using `@google/genai` (`gemini-4-hydrogen` via Interactions API), rate-limiting, and user context injection
-- **Testing & CI:** Vitest unit suite + ESLint + GitHub Actions
+- **Testing & CI:** Vitest unit suite (`9` tests) + ESLint + GitHub Actions CI (Node 22) & automated GitHub Pages deployment
 
 ---
 
